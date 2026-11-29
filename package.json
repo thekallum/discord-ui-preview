@@ -2,7 +2,7 @@
   "name": "embed-ui-preview",
   "displayName": "Live UI Preview for Embeds",
   "description": "Live preview em tempo real de Embeds, Components V2 e anexos direto no VS Code.",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "publisher": "thekallum",
   "license": "MPL-2.0",
   "icon": "media/icon.png",
@@ -37,16 +37,16 @@
         "icon": "$(open-preview)"
       }
     ],
-"menus": {
-  "editor/title": [
-    {
-      "command": "discordPreview.open",
-      "when": "editorLangId == typescript || editorLangId == typescriptreact || editorLangId == javascript || editorLangId == javascriptreact || editorLangId == json || editorLangId == jsonc || editorLangId == python || editorLangId == go || editorLangId == csharp || editorLangId == java",
-      "group": "navigation"
+    "menus": {
+      "editor/title": [
+        {
+          "command": "discordPreview.open",
+          "when": "editorLangId == typescript || editorLangId == typescriptreact || editorLangId == javascript || editorLangId == javascriptreact || editorLangId == json || editorLangId == jsonc || editorLangId == python || editorLangId == go || editorLangId == csharp || editorLangId == java",
+          "group": "navigation"
+        }
+      ]
     }
-  ]
-}
-},
+  },
   "scripts": {
     "check-types": "tsc --noEmit",
     "compile": "npm run check-types && esbuild src/extension.ts --bundle --outfile=dist/extension.js --external:vscode --format=cjs --platform=node --sourcemap",
