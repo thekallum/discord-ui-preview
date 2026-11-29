@@ -1,0 +1,56 @@
+{
+  "name": "discord-ui-preview",
+  "displayName": "Live UI Preview for Discord",
+  "description": "Live preview em tempo real de Embeds, Components V2 e anexos do Discord direto no VS Code.",
+  "version": "0.1.0",
+  "publisher": "thekallum",
+  "license": "MPL-2.0",
+  "icon": "media/icon.png",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/thekallum/discord-ui-preview.git"
+  },
+  "keywords": ["preview", "ui", "embed", "components"],
+  "galleryBanner": {
+    "color": "#2c2d32",
+    "theme": "dark"
+  },
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": ["Visualization", "Other"],
+  "main": "./dist/extension.js",
+  "activationEvents": [],
+  "contributes": {
+    "commands": [
+      {
+        "command": "discordPreview.open",
+        "title": "Discord UI: Abrir Live Preview",
+        "icon": "$(open-preview)"
+      }
+    ],
+    "menus": {
+      "editor/title": [
+        {
+          "command": "discordPreview.open",
+          "when": "editorLangId == typescript || editorLangId == javascript || editorLangId == json",
+          "group": "navigation"
+        }
+      ]
+    }
+  },
+  "scripts": {
+    "check-types": "tsc --noEmit",
+    "compile": "npm run check-types && esbuild src/extension.ts --bundle --outfile=dist/extension.js --external:vscode --format=cjs --platform=node --sourcemap",
+    "watch": "esbuild src/extension.ts --bundle --outfile=dist/extension.js --external:vscode --format=cjs --platform=node --sourcemap --watch",
+    "package": "npm run check-types && esbuild src/extension.ts --bundle --outfile=dist/extension.js --external:vscode --format=cjs --platform=node --minify",
+    "vscode:prepublish": "npm run package"
+  },
+  "devDependencies": {
+    "@types/node": "^20.11.0",
+    "@types/vscode": "^1.90.0",
+    "@vscode/vsce": "^3.3.0",
+    "esbuild": "^0.24.0",
+    "typescript": "^5.6.3"
+  }
+}
