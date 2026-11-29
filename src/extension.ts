@@ -7,8 +7,18 @@ import { parseDocument } from './parser';
 import { PreviewPanel, WebviewActionMessage } from './previewPanel';
 import { FilePreviewItem } from './types';
 
-const SUPPORTED_LANGUAGES = new Set(['typescript', 'javascript', 'json']);
-
+const SUPPORTED_LANGUAGES = new Set([
+  'typescript',
+  'typescriptreact',
+  'javascript',
+  'javascriptreact',
+  'json',
+  'jsonc',
+  'python',
+  'go',
+  'csharp',
+  'java',
+]);
 interface TrackedFile {
   uri: vscode.Uri;
   pinned: boolean;
@@ -117,9 +127,9 @@ export function activate(context: vscode.ExtensionContext): void {
 
     if (msg.type === 'addFiles') {
       const uris = await vscode.workspace.findFiles(
-        '**/*.{ts,js,json}',
-        '{**/node_modules/**,**/out/**,**/dist/**,**/.git/**}',
-        100
+      '**/*.{ts,tsx,js,jsx,json,jsonc,py,go,cs,java}',
+      '{**/node_modules/**,**/out/**,**/dist/**,**/.git/**,**/venv/**,**/.venv/**,**/bin/**,**/obj/**}',
+      100
       );
 
       const candidates = uris

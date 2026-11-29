@@ -8,42 +8,23 @@ import {
   DiscordEmbed,
   DiscordMessageBlock,
   ParsedPreview,
-  ValidationIssue,
 } from './types';
-
-const COMPONENT_TYPES: Record<string, number> = {
-  ActionRow: 1,
-  Button: 2,
-  StringSelect: 3,
-  Section: 9,
-  TextDisplay: 10,
-  Thumbnail: 11,
-  MediaGallery: 12,
-  File: 13,
-  Separator: 14,
-  Container: 17,
-};
-
-const BUTTON_STYLES: Record<string, number> = {
-  Primary: 1,
-  Secondary: 2,
-  Success: 3,
-  Danger: 4,
-  Link: 5,
-};
-
-const DISCORD_COLORS: Record<string, number> = {
-  Blurple: 0x5865f2,
-  Green: 0x57f287,
-  Yellow: 0xfee75c,
-  Fuchsia: 0xeb459e,
-  Red: 0xed4245,
-  White: 0xffffff,
-  DarkButNotBlack: 0x2c2f33,
-  Purple: 0x9b59b6,
-};
-
-const V2_TYPES = new Set([9, 10, 11, 12, 13, 14, 17]);
+import {
+  BUTTON_STYLES,
+  COMPONENT_TYPES,
+  DISCORD_COLORS,
+  finalizePreview,
+  isLikelyAttachment,
+  isLikelyComponent,
+  isLikelyEmbed,
+  isMessagePayload,
+  normalizeAttachment,
+  stripJsonComments,
+  toMessageBlock,
+} from './parsers/shared';
+import { parsePythonDocument } from './parsers/pythonParser';
+import { parseGoDocument } from './parsers/goParser';
+import { parseCSharpOrJavaDocument } from './parsers/csharpJavaParser';
 
 interface SymbolEntry {
   kind: 'embed' | 'component' | 'attachment' | 'embedArray' | 'componentArray' | 'attachmentArray';
@@ -53,22 +34,37 @@ interface SymbolEntry {
 }
 
 export function parseDocument(text: string, languageId: string): ParsedPreview {
-  if (languageId === 'json') {
+  if (languageId === 'json' || languageId === 'jsonc') {
     return parseJsonDocument(text);
   }
+  if (languageId === 'python') {
+    return parsePythonDocument(text);
+  }
+  if (languageId === 'go') {
+    return parseGoDocument(text);
+  }
+  if (languageId === 'csharp' || languageId === 'java') {
+    return parseCSharpOrJavaDocument(text);
+  }
+
+  const scriptKindMap: Record<string, ts.ScriptKind> = {
+    typescript: ts.ScriptKind.TS,
+    typescriptreact: ts.ScriptKind.TSX,
+    javascript: ts.ScriptKind.JS,
+    javascriptreact: ts.ScriptKind.JSX,
+  };
 
   const sourceFile = ts.createSourceFile(
     'preview.ts',
     text,
     ts.ScriptTarget.Latest,
     true,
-    languageId === 'javascript' ? ts.ScriptKind.JS : ts.ScriptKind.TS
+    scriptKindMap[languageId] ?? ts.ScriptKind.TS
   );
 
   const symbols = new Map<string, SymbolEntry>();
   const symbolInitializerNodes = new Set<ts.Node>();
 
-  // Passagem 1: registra variáveis locais de embeds, componentes e anexos
   const collectSymbols = (node: ts.Node) => {
     if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer) {
       const name = node.name.text;
@@ -106,11 +102,8 @@ export function parseDocument(text: string, languageId: string): ParsedPreview {
   const standaloneComponents: DiscordComponent[] = [];
   const standaloneFiles: DiscordAttachment[] = [];
 
-  // Passagem 2: extrai payloads de mensagens completas e expressões inline
   const visit = (node: ts.Node) => {
-    if (symbolInitializerNodes.has(node)) {
-      return;
-    }
+    if (symbolInitializerNodes.has(node)) return;
 
     if (ts.isObjectLiteralExpression(node)) {
       const val = astToValue(node, symbols);
@@ -154,32 +147,18 @@ export function parseDocument(text: string, languageId: string): ParsedPreview {
 
   visit(sourceFile);
 
-  // Inclui símbolos declarados que não foram referenciados em nenhum payload explícito
   for (const entry of symbols.values()) {
-    if (entry.used) {
-      continue;
-    }
-    if (entry.kind === 'embed') {
-      standaloneEmbeds.push(entry.data as DiscordEmbed);
-    } else if (entry.kind === 'component') {
-      standaloneComponents.push(entry.data as DiscordComponent);
-    } else if (entry.kind === 'attachment') {
-      standaloneFiles.push(entry.data as DiscordAttachment);
-    } else if (entry.kind === 'embedArray') {
-      standaloneEmbeds.push(...(entry.data as DiscordEmbed[]));
-    } else if (entry.kind === 'componentArray') {
-      standaloneComponents.push(...(entry.data as DiscordComponent[]));
-    } else if (entry.kind === 'attachmentArray') {
-      standaloneFiles.push(...(entry.data as DiscordAttachment[]));
-    }
+    if (entry.used) continue;
+    if (entry.kind === 'embed') standaloneEmbeds.push(entry.data as DiscordEmbed);
+    else if (entry.kind === 'component') standaloneComponents.push(entry.data as DiscordComponent);
+    else if (entry.kind === 'attachment') standaloneFiles.push(entry.data as DiscordAttachment);
+    else if (entry.kind === 'embedArray') standaloneEmbeds.push(...(entry.data as DiscordEmbed[]));
+    else if (entry.kind === 'componentArray') standaloneComponents.push(...(entry.data as DiscordComponent[]));
+    else if (entry.kind === 'attachmentArray') standaloneFiles.push(...(entry.data as DiscordAttachment[]));
   }
 
   if (standaloneEmbeds.length || standaloneComponents.length || standaloneFiles.length) {
-    messages.push({
-      embeds: standaloneEmbeds,
-      components: standaloneComponents,
-      files: standaloneFiles,
-    });
+    messages.push({ embeds: standaloneEmbeds, components: standaloneComponents, files: standaloneFiles });
   }
 
   return finalizePreview(messages);
@@ -187,13 +166,12 @@ export function parseDocument(text: string, languageId: string): ParsedPreview {
 
 function parseJsonDocument(text: string): ParsedPreview {
   try {
-    const parsed = JSON.parse(text);
+    const parsed = JSON.parse(stripJsonComments(text));
     const messages: DiscordMessageBlock[] = [];
 
     if (Array.isArray(parsed)) {
       const looseEmbeds: DiscordEmbed[] = [];
       const looseComponents: DiscordComponent[] = [];
-
       for (const item of parsed) {
         if (isMessagePayload(item)) {
           const block = toMessageBlock(item);
@@ -204,7 +182,6 @@ function parseJsonDocument(text: string): ParsedPreview {
           looseComponents.push(item);
         }
       }
-
       if (looseEmbeds.length || looseComponents.length) {
         messages.push({ embeds: looseEmbeds, components: looseComponents, files: [] });
       }
@@ -228,119 +205,8 @@ function parseJsonDocument(text: string): ParsedPreview {
   }
 }
 
-function finalizePreview(messages: DiscordMessageBlock[]): ParsedPreview {
-  const embeds = messages.flatMap((m) => m.embeds);
-  const components = messages.flatMap((m) => m.components);
-  const issues = validateMessages(messages);
-  return { messages, embeds, components, issues };
-}
-
-function isMessagePayload(val: unknown): val is Record<string, unknown> {
-  if (!val || typeof val !== 'object' || Array.isArray(val)) {
-    return false;
-  }
-  const obj = val as Record<string, unknown>;
-  if (typeof obj.type === 'number') {
-    return false;
-  }
-  return Boolean(
-    Array.isArray(obj.embeds) ||
-      Array.isArray(obj.components) ||
-      Array.isArray(obj.files) ||
-      Array.isArray(obj.attachments)
-  );
-}
-
-function toMessageBlock(obj: Record<string, unknown>): DiscordMessageBlock | null {
-  const content = typeof obj.content === 'string' ? obj.content : undefined;
-  const embeds = Array.isArray(obj.embeds) ? obj.embeds.flat().filter(isLikelyEmbed) : [];
-  const components = Array.isArray(obj.components) ? obj.components.flat().filter(isLikelyComponent) : [];
-  const rawFiles = [
-    ...(Array.isArray(obj.files) ? obj.files : []),
-    ...(Array.isArray(obj.attachments) ? obj.attachments : []),
-  ];
-  const files = rawFiles.map(normalizeAttachment).filter((f): f is DiscordAttachment => f !== null);
-
-  if (!content && !embeds.length && !components.length && !files.length) {
-    return null;
-  }
-  return { content, embeds, components, files };
-}
-
-function normalizeAttachment(item: unknown): DiscordAttachment | null {
-  if (typeof item === 'string' && item.trim()) {
-    const clean = item.trim();
-    const parts = clean.split(/[\\/]/);
-    const name = parts[parts.length - 1] || clean;
-    return {
-      name,
-      url: /^https?:\/\//i.test(clean) ? clean : undefined,
-      spoiler: name.startsWith('SPOILER_'),
-    };
-  }
-  if (item && typeof item === 'object') {
-    const obj = item as Record<string, unknown>;
-    if (typeof obj.name === 'string' || typeof obj.attachment === 'string' || typeof obj.url === 'string') {
-      const source =
-        (typeof obj.attachment === 'string' && obj.attachment) ||
-        (typeof obj.url === 'string' && obj.url) ||
-        (typeof obj.name === 'string' && obj.name) ||
-        'arquivo';
-      const fallbackName = source.split(/[\\/]/).pop() || 'arquivo';
-      const name = typeof obj.name === 'string' ? obj.name : fallbackName;
-      return {
-        name,
-        url: /^https?:\/\//i.test(source) ? source : undefined,
-        size: typeof obj.size === 'string' ? obj.size : undefined,
-        spoiler: Boolean(obj.spoiler) || name.startsWith('SPOILER_'),
-      };
-    }
-  }
-  return null;
-}
-
-function isLikelyAttachment(obj: unknown): obj is DiscordAttachment {
-  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) {
-    return false;
-  }
-  const a = obj as Record<string, unknown>;
-  return typeof a.name === 'string' && !('title' in a) && !('type' in a) && !('value' in a);
-}
-
-function isLikelyComponent(obj: unknown): obj is DiscordComponent {
-  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) {
-    return false;
-  }
-  const c = obj as Record<string, unknown>;
-  return typeof c.type === 'number' && [1, 2, 9, 10, 11, 13, 14, 17].includes(c.type);
-}
-
-function isLikelyEmbed(obj: unknown): obj is DiscordEmbed {
-  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) {
-    return false;
-  }
-  const e = obj as Record<string, unknown>;
-  if (typeof e.type === 'number') {
-    return false;
-  }
-  if (Array.isArray(e.embeds) || Array.isArray(e.components)) {
-    return false;
-  }
-  return Boolean(
-    typeof e.title === 'string' ||
-      typeof e.description === 'string' ||
-      Array.isArray(e.fields) ||
-      (e.footer && typeof e.footer === 'object') ||
-      (e.author && typeof e.author === 'object') ||
-      (e.image && typeof e.image === 'object')
-  );
-}
-
 function astToValue(node: ts.Expression, symbols: Map<string, SymbolEntry>): unknown {
-  if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
-    return node.text;
-  }
-
+  if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) return node.text;
   if (ts.isTemplateExpression(node)) {
     let result = node.head.text;
     for (const span of node.templateSpans) {
@@ -348,18 +214,9 @@ function astToValue(node: ts.Expression, symbols: Map<string, SymbolEntry>): unk
     }
     return result;
   }
-
-  if (ts.isNumericLiteral(node)) {
-    return Number(node.text);
-  }
-
-  if (node.kind === ts.SyntaxKind.TrueKeyword) {
-    return true;
-  }
-
-  if (node.kind === ts.SyntaxKind.FalseKeyword) {
-    return false;
-  }
+  if (ts.isNumericLiteral(node)) return Number(node.text);
+  if (node.kind === ts.SyntaxKind.TrueKeyword) return true;
+  if (node.kind === ts.SyntaxKind.FalseKeyword) return false;
 
   if (ts.isIdentifier(node)) {
     const found = symbols.get(node.text);
@@ -375,14 +232,10 @@ function astToValue(node: ts.Expression, symbols: Map<string, SymbolEntry>): unk
     for (const el of node.elements) {
       if (ts.isSpreadElement(el)) {
         const spreadVal = astToValue(el.expression, symbols);
-        if (Array.isArray(spreadVal)) {
-          items.push(...spreadVal);
-        }
+        if (Array.isArray(spreadVal)) items.push(...spreadVal);
       } else {
         const v = astToValue(el, symbols);
-        if (v !== undefined) {
-          items.push(v);
-        }
+        if (v !== undefined) items.push(v);
       }
     }
     return items;
@@ -394,9 +247,7 @@ function astToValue(node: ts.Expression, symbols: Map<string, SymbolEntry>): unk
       if (ts.isPropertyAssignment(prop)) {
         const key = prop.name.getText().replace(/^['"]|['"]$/g, '');
         const value = astToValue(prop.initializer, symbols);
-        if (value !== undefined) {
-          obj[key] = value;
-        }
+        if (value !== undefined) obj[key] = value;
       } else if (ts.isShorthandPropertyAssignment(prop)) {
         const key = prop.name.text;
         const found = symbols.get(key);
@@ -412,32 +263,20 @@ function astToValue(node: ts.Expression, symbols: Map<string, SymbolEntry>): unk
   if (ts.isPropertyAccessExpression(node)) {
     const target = node.expression.getText();
     const key = node.name.text;
-    if (target === 'ComponentType' && key in COMPONENT_TYPES) {
-      return COMPONENT_TYPES[key];
-    }
-    if (target === 'ButtonStyle' && key in BUTTON_STYLES) {
-      return BUTTON_STYLES[key];
-    }
-    if (target === 'Colors' && key in DISCORD_COLORS) {
-      return DISCORD_COLORS[key];
-    }
-    if (target === 'SeparatorSpacingSize') {
-      return key === 'Large' ? 2 : 1;
-    }
+    if (target === 'ComponentType' && key in COMPONENT_TYPES) return COMPONENT_TYPES[key];
+    if (target === 'ButtonStyle' && key in BUTTON_STYLES) return BUTTON_STYLES[key];
+    if (target === 'Colors' && key.toLowerCase() in DISCORD_COLORS) return DISCORD_COLORS[key.toLowerCase()];
+    if (target === 'SeparatorSpacingSize') return key === 'Large' ? 2 : 1;
   }
 
   if (ts.isNewExpression(node)) {
     const built = extractNewExpression(node, symbols);
-    if (built) {
-      return built.data;
-    }
+    if (built) return built.data;
   }
 
   if (ts.isCallExpression(node)) {
     const built = extractBuilderChain(node, symbols);
-    if (built) {
-      return built.data;
-    }
+    if (built) return built.data;
   }
 
   return undefined;
@@ -447,21 +286,16 @@ function extractNewExpression(
   node: ts.NewExpression,
   symbols: Map<string, SymbolEntry>
 ): { kind: 'attachment'; data: DiscordAttachment } | null {
-  const className = node.expression.getText();
-  if (className === 'AttachmentBuilder') {
-    const args = (node.arguments ?? []).map((a) => astToValue(a, symbols));
-    const source = typeof args[0] === 'string' ? args[0] : 'arquivo';
-    const opts = typeof args[1] === 'object' && args[1] ? (args[1] as Record<string, unknown>) : {};
-    const attachment = normalizeAttachment({
-      attachment: source,
-      name: typeof opts.name === 'string' ? opts.name : undefined,
-      spoiler: Boolean(opts.spoiler),
-    });
-    if (attachment) {
-      return { kind: 'attachment', data: attachment };
-    }
-  }
-  return null;
+  if (node.expression.getText() !== 'AttachmentBuilder') return null;
+  const args = (node.arguments ?? []).map((a) => astToValue(a, symbols));
+  const source = typeof args[0] === 'string' ? args[0] : 'arquivo';
+  const opts = typeof args[1] === 'object' && args[1] ? (args[1] as Record<string, unknown>) : {};
+  const attachment = normalizeAttachment({
+    attachment: source,
+    name: typeof opts.name === 'string' ? opts.name : undefined,
+    spoiler: Boolean(opts.spoiler),
+  });
+  return attachment ? { kind: 'attachment', data: attachment } : null;
 }
 
 function extractBuilderChain(
@@ -478,10 +312,7 @@ function extractBuilderChain(
     current = current.expression.expression;
   }
 
-  if (!ts.isNewExpression(current)) {
-    return null;
-  }
-
+  if (!ts.isNewExpression(current)) return null;
   const className = current.expression.getText();
 
   if (className === 'AttachmentBuilder') {
@@ -526,9 +357,7 @@ function extractBuilderChain(
       if (method === 'setAccentColor' && (typeof args[0] === 'number' || typeof args[0] === 'string')) {
         container.accent_color = args[0];
       }
-      if (method === 'setSpoiler' && typeof args[0] === 'boolean') {
-        container.spoiler = args[0];
-      }
+      if (method === 'setSpoiler' && typeof args[0] === 'boolean') container.spoiler = args[0];
       if (method.startsWith('add') && Array.isArray(container.components)) {
         const flat = args.flat().filter((item): item is DiscordComponent => isLikelyComponent(item));
         container.components.push(...flat);
@@ -588,88 +417,4 @@ function extractBuilderChain(
   }
 
   return null;
-}
-
-function validateMessages(messages: DiscordMessageBlock[]): ValidationIssue[] {
-  const issues: ValidationIssue[] = [];
-
-  messages.forEach((msg, msgIdx) => {
-    const msgPrefix = messages.length > 1 ? `Msg #${msgIdx + 1} — ` : '';
-
-    if (msg.embeds.length > 10) {
-      issues.push({
-        severity: 'error',
-        message: `${msgPrefix}Máximo de 10 embeds por mensagem (encontrados: ${msg.embeds.length}).`,
-      });
-    }
-
-    const hasV2 = msg.components.some((c) => V2_TYPES.has(c.type));
-    if (hasV2 && msg.embeds.length > 0) {
-      issues.push({
-        severity: 'warning',
-        message: `${msgPrefix}Components V2 (IS_COMPONENTS_V2) não podem ser enviados junto com embeds legados na mesma mensagem.`,
-      });
-    }
-
-    let messageEmbedTotal = 0;
-
-    msg.embeds.forEach((embed, idx) => {
-      const prefix = `${msgPrefix}Embed #${idx + 1}`;
-      let total = 0;
-
-      if (embed.title) {
-        total += embed.title.length;
-        if (embed.title.length > 256) {
-          issues.push({ severity: 'error', message: `${prefix}: título excede 256 caracteres (${embed.title.length}).` });
-        }
-      }
-      if (embed.description) {
-        total += embed.description.length;
-        if (embed.description.length > 4096) {
-          issues.push({ severity: 'error', message: `${prefix}: descrição excede 4096 caracteres.` });
-        }
-      }
-      if (embed.fields) {
-        if (embed.fields.length > 25) {
-          issues.push({ severity: 'error', message: `${prefix}: máximo de 25 fields (encontrados: ${embed.fields.length}).` });
-        }
-        embed.fields.forEach((f, fIdx) => {
-          total += (f.name?.length ?? 0) + (f.value?.length ?? 0);
-          if ((f.name?.length ?? 0) > 256) {
-            issues.push({ severity: 'error', message: `${prefix}, field #${fIdx + 1}: nome excede 256 caracteres.` });
-          }
-          if ((f.value?.length ?? 0) > 1024) {
-            issues.push({ severity: 'error', message: `${prefix}, field #${fIdx + 1}: valor excede 1024 caracteres.` });
-          }
-        });
-      }
-      if (embed.footer?.text) total += embed.footer.text.length;
-      if (embed.author?.name) total += embed.author.name.length;
-
-      messageEmbedTotal += total;
-    });
-
-    if (messageEmbedTotal > 6000) {
-      issues.push({
-        severity: 'error',
-        message: `${msgPrefix}Soma total dos embeds excede 6000 caracteres (${messageEmbedTotal}).`,
-      });
-    }
-
-    const walkComponents = (list: DiscordComponent[]) => {
-      for (const comp of list) {
-        if (comp.type === 1 && (comp.components?.length ?? 0) > 5) {
-          issues.push({ severity: 'error', message: `${msgPrefix}ActionRow suporta no máximo 5 botões por linha.` });
-        }
-        if (comp.type === 2 && (comp.label?.length ?? 0) > 80) {
-          issues.push({ severity: 'error', message: `${msgPrefix}Botão "${comp.label?.slice(0, 20)}..." excede 80 caracteres.` });
-        }
-        if (comp.components) walkComponents(comp.components);
-        if (comp.accessory) walkComponents([comp.accessory]);
-      }
-    };
-    walkComponents(msg.components);
-  });
-
-  return issues;
 }
