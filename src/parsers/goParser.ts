@@ -1,16 +1,12 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+import { DiscordComponent, DiscordEmbed, DiscordEmbedField, ParsedPreview } from '../types';
 import {
-  DiscordComponent,
-  DiscordEmbed,
-  DiscordEmbedField,
-  DiscordMessageBlock,
-  ParsedPreview,
-} from '../types';
-import {
+  DraftMessageBlock,
   finalizePreview,
   findMatchingDelimiter,
+  offsetToLine,
   parseColorValue,
   ScanOptions,
   splitTopLevel,
@@ -26,6 +22,25 @@ const GO_BUTTON_STYLES: Record<string, number> = {
   DangerButton: 4,
   LinkButton: 5,
 };
+
+interface GoEmbedDecl {
+  varName: string;
+  startOffset: number;
+  line: number;
+  endLine: number;
+  embed: DiscordEmbed;
+  used: boolean;
+}
+
+function findNearestGoEmbed(decls: GoEmbedDecl[], varName: string, beforeOffset: number): GoEmbedDecl | undefined {
+  let best: GoEmbedDecl | undefined;
+  for (const d of decls) {
+    if (d.varName === varName && d.startOffset < beforeOffset) {
+      if (!best || d.startOffset > best.startOffset) best = d;
+    }
+  }
+  return best;
+}
 
 function parseGoStructFields(body: string): Record<string, string> {
   const fields: Record<string, string> = {};
@@ -47,9 +62,9 @@ function extractStructBody(expr: string): string | null {
   return expr.slice(openIdx + 1, closeIdx);
 }
 
-function parseGoEmbed(body: string): DiscordEmbed {
+function parseGoEmbed(body: string, line?: number, varName?: string): DiscordEmbed {
   const f = parseGoStructFields(body);
-  const embed: DiscordEmbed = {};
+  const embed: DiscordEmbed = { line, label: varName };
 
   if (f.Title) embed.title = unquoteString(f.Title);
   if (f.Description) embed.description = unquoteString(f.Description);
@@ -118,7 +133,7 @@ function parseGoEmbed(body: string): DiscordEmbed {
   return embed;
 }
 
-function parseGoComponent(expr: string): DiscordComponent | null {
+function parseGoComponent(expr: string, line?: number): DiscordComponent | null {
   const s = expr.trim();
   const body = extractStructBody(s);
   if (!body) return null;
@@ -135,7 +150,7 @@ function parseGoComponent(expr: string): DiscordComponent | null {
         }
       }
     }
-    return { type: 1, components: children };
+    return { type: 1, components: children, line };
   }
 
   if (/Button\s*\{/.test(s)) {
@@ -161,6 +176,7 @@ function parseGoComponent(expr: string): DiscordComponent | null {
       url: f.URL ? unquoteString(f.URL) : undefined,
       disabled: f.Disabled?.trim() === 'true',
       emoji,
+      line,
     };
   }
 
@@ -168,24 +184,31 @@ function parseGoComponent(expr: string): DiscordComponent | null {
 }
 
 export function parseGoDocument(text: string): ParsedPreview {
-  const embedVars = new Map<string, { embed: DiscordEmbed; used: boolean }>();
-  const standaloneEmbeds: DiscordEmbed[] = [];
-  const standaloneComponents: DiscordComponent[] = [];
-  const messages: DiscordMessageBlock[] = [];
+  const embedDecls: GoEmbedDecl[] = [];
+  const drafts: DraftMessageBlock[] = [];
+  const consumedRanges: Array<[number, number]> = [];
+
+  const isConsumed = (idx: number) => consumedRanges.some(([s, e]) => idx >= s && idx <= e);
 
   // 1. Coleta variáveis embed := &discordgo.MessageEmbed{...}
   const varEmbedRegex = /\b([a-zA-Z_]\w*)\s*:?=\s*&?(?:discordgo\.)?MessageEmbed\s*\{/g;
   let match: RegExpExecArray | null;
-  const consumedRanges: Array<[number, number]> = [];
-
-  const isConsumed = (idx: number) => consumedRanges.some(([s, e]) => idx >= s && idx <= e);
 
   while ((match = varEmbedRegex.exec(text)) !== null) {
     const openIdx = match.index + match[0].length - 1;
     const closeIdx = findMatchingDelimiter(text, openIdx, '{', '}', GO_OPTS);
     if (closeIdx === -1) continue;
     consumedRanges.push([match.index, closeIdx]);
-    embedVars.set(match[1], { embed: parseGoEmbed(text.slice(openIdx + 1, closeIdx)), used: false });
+    const line = offsetToLine(text, match.index);
+    const endLine = offsetToLine(text, closeIdx);
+    embedDecls.push({
+      varName: match[1],
+      startOffset: match.index,
+      line,
+      endLine,
+      embed: parseGoEmbed(text.slice(openIdx + 1, closeIdx), line, match[1]),
+      used: false,
+    });
   }
 
   // 2. Coleta discordgo.MessageSend{...}
@@ -196,19 +219,21 @@ export function parseGoDocument(text: string): ParsedPreview {
     if (closeIdx === -1) continue;
     consumedRanges.push([match.index, closeIdx]);
 
+    const line = offsetToLine(text, match.index);
+    const endLine = offsetToLine(text, closeIdx);
     const f = parseGoStructFields(text.slice(openIdx + 1, closeIdx));
     const content = f.Content ? unquoteString(f.Content) : undefined;
     const msgEmbeds: DiscordEmbed[] = [];
     const msgComponents: DiscordComponent[] = [];
 
     if (f.Embed) {
-      const ref = embedVars.get(f.Embed.trim());
+      const ref = findNearestGoEmbed(embedDecls, f.Embed.trim(), match.index);
       if (ref) {
         ref.used = true;
         msgEmbeds.push(ref.embed);
       } else {
         const sub = extractStructBody(f.Embed);
-        if (sub) msgEmbeds.push(parseGoEmbed(sub));
+        if (sub) msgEmbeds.push(parseGoEmbed(sub, line));
       }
     }
 
@@ -216,13 +241,13 @@ export function parseGoDocument(text: string): ParsedPreview {
       const sliceBody = extractStructBody(f.Embeds);
       if (sliceBody) {
         for (const item of splitTopLevel(sliceBody, ',', GO_OPTS)) {
-          const ref = embedVars.get(item.trim());
+          const ref = findNearestGoEmbed(embedDecls, item.trim(), match.index);
           if (ref) {
             ref.used = true;
             msgEmbeds.push(ref.embed);
           } else {
             const sub = extractStructBody(item);
-            if (sub) msgEmbeds.push(parseGoEmbed(sub));
+            if (sub) msgEmbeds.push(parseGoEmbed(sub, line));
           }
         }
       }
@@ -232,18 +257,26 @@ export function parseGoDocument(text: string): ParsedPreview {
       const sliceBody = extractStructBody(f.Components);
       if (sliceBody) {
         for (const item of splitTopLevel(sliceBody, ',', GO_OPTS)) {
-          const comp = parseGoComponent(item);
+          const comp = parseGoComponent(item, line);
           if (comp) msgComponents.push(comp);
         }
       }
     }
 
     if (content || msgEmbeds.length || msgComponents.length) {
-      messages.push({ content, embeds: msgEmbeds, components: msgComponents, files: [] });
+      drafts.push({
+        line,
+        endLine,
+        kind: 'message',
+        content,
+        embeds: msgEmbeds,
+        components: msgComponents,
+        files: [],
+      });
     }
   }
 
-  // 3. Coleta embeds e ActionsRows inline fora de MessageSend
+  // 3. Coleta embeds e ActionsRows inline como blocos individuais
   const inlineEmbedRegex = /&?(?:discordgo\.)?MessageEmbed\s*\{/g;
   while ((match = inlineEmbedRegex.exec(text)) !== null) {
     if (isConsumed(match.index)) continue;
@@ -251,7 +284,16 @@ export function parseGoDocument(text: string): ParsedPreview {
     const closeIdx = findMatchingDelimiter(text, openIdx, '{', '}', GO_OPTS);
     if (closeIdx === -1) continue;
     consumedRanges.push([match.index, closeIdx]);
-    standaloneEmbeds.push(parseGoEmbed(text.slice(openIdx + 1, closeIdx)));
+    const line = offsetToLine(text, match.index);
+    const endLine = offsetToLine(text, closeIdx);
+    drafts.push({
+      line,
+      endLine,
+      kind: 'embed',
+      embeds: [parseGoEmbed(text.slice(openIdx + 1, closeIdx), line)],
+      components: [],
+      files: [],
+    });
   }
 
   const inlineRowRegex = /(?:discordgo\.)?ActionsRow\s*\{/g;
@@ -261,17 +303,33 @@ export function parseGoDocument(text: string): ParsedPreview {
     const closeIdx = findMatchingDelimiter(text, openIdx, '{', '}', GO_OPTS);
     if (closeIdx === -1) continue;
     consumedRanges.push([match.index, closeIdx]);
-    const comp = parseGoComponent(text.slice(match.index, closeIdx + 1));
-    if (comp) standaloneComponents.push(comp);
+    const line = offsetToLine(text, match.index);
+    const endLine = offsetToLine(text, closeIdx);
+    const comp = parseGoComponent(text.slice(match.index, closeIdx + 1), line);
+    if (comp) {
+      drafts.push({
+        line,
+        endLine,
+        kind: 'component',
+        embeds: [],
+        components: [comp],
+        files: [],
+      });
+    }
   }
 
-  for (const entry of embedVars.values()) {
-    if (!entry.used) standaloneEmbeds.push(entry.embed);
+  for (const decl of embedDecls) {
+    if (decl.used) continue;
+    drafts.push({
+      line: decl.line,
+      endLine: decl.endLine,
+      kind: 'embed',
+      varName: decl.varName,
+      embeds: [decl.embed],
+      components: [],
+      files: [],
+    });
   }
 
-  if (standaloneEmbeds.length || standaloneComponents.length) {
-    messages.push({ embeds: standaloneEmbeds, components: standaloneComponents, files: [] });
-  }
-
-  return finalizePreview(messages);
+  return finalizePreview(drafts);
 }

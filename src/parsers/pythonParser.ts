@@ -1,19 +1,15 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+import { DiscordAttachment, DiscordComponent, DiscordEmbed, ParsedPreview } from '../types';
 import {
-  DiscordAttachment,
-  DiscordComponent,
-  DiscordEmbed,
-  DiscordMessageBlock,
-  ParsedPreview,
-} from '../types';
-import {
+  DraftMessageBlock,
   finalizePreview,
   findMatchingDelimiter,
   isLikelyComponent,
   isLikelyEmbed,
   normalizeAttachment,
+  offsetToLine,
   parseColorValue,
   ScanOptions,
   splitTopLevel,
@@ -39,6 +35,28 @@ const PY_BUTTON_STYLES: Record<string, number> = {
 interface PyArgs {
   positional: string[];
   named: Record<string, string>;
+}
+
+interface ScopedDecl<T> {
+  varName?: string;
+  startOffset: number;
+  endOffset: number;
+  line: number;
+  endLine: number;
+  value: T;
+  used: boolean;
+}
+
+function findNearestDecl<T>(decls: ScopedDecl<T>[], varName: string, beforeOffset: number): ScopedDecl<T> | undefined {
+  let best: ScopedDecl<T> | undefined;
+  for (const d of decls) {
+    if (d.varName === varName && d.startOffset < beforeOffset) {
+      if (!best || d.startOffset > best.startOffset) {
+        best = d;
+      }
+    }
+  }
+  return best;
 }
 
 function parsePyArgs(inner: string): PyArgs {
@@ -78,6 +96,16 @@ function findTopLevelEquals(expr: string): number {
   return -1;
 }
 
+function parsePyStringOrPlaceholder(raw: string | undefined): string | undefined {
+  if (!raw) return undefined;
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed === 'None') return undefined;
+  const unquoted = unquoteString(trimmed);
+  if (unquoted !== undefined) return unquoted;
+  const compact = trimmed.replace(/\s+/g, ' ');
+  return `{${compact.length > 60 ? `${compact.slice(0, 57)}…` : compact}}`;
+}
+
 function parsePyBool(raw: string | undefined): boolean | undefined {
   if (!raw) return undefined;
   const s = raw.trim();
@@ -95,7 +123,7 @@ function parsePyButtonStyle(raw: string | undefined): number {
   return PY_BUTTON_STYLES[key] ?? 1;
 }
 
-function parsePyComponent(expr: string): DiscordComponent | null {
+function parsePyComponent(expr: string, line?: number): DiscordComponent | null {
   const s = expr.trim();
   const ctorMatch = s.match(
     /^(?:[a-zA-Z_][\w.]*\.)?(Container|TextDisplay|Separator|Section|ActionRow|Button|Thumbnail|File)\s*\(/
@@ -111,20 +139,20 @@ function parsePyComponent(expr: string): DiscordComponent | null {
 
   if (name === 'TextDisplay') {
     const rawContent = args.named.content ?? args.positional[0];
-    return { type: 10, content: rawContent ? unquoteString(rawContent) ?? '' : '' };
+    return { type: 10, content: parsePyStringOrPlaceholder(rawContent) ?? '', line };
   }
 
   if (name === 'Separator') {
     const divider = parsePyBool(args.named.divider);
     const spacingRaw = args.named.spacing ?? '';
     const spacing = /large|2/i.test(spacingRaw) ? 2 : 1;
-    return { type: 14, divider: divider ?? true, spacing };
+    return { type: 14, divider: divider ?? true, spacing, line };
   }
 
   if (name === 'Thumbnail') {
     const rawUrl = args.named.media ?? args.named.url ?? args.positional[0];
     const url = rawUrl ? unquoteString(rawUrl) : undefined;
-    return url ? { type: 11, media: { url } } : { type: 11 };
+    return url ? { type: 11, media: { url }, line } : { type: 11, line };
   }
 
   if (name === 'File') {
@@ -134,11 +162,12 @@ function parsePyComponent(expr: string): DiscordComponent | null {
       type: 13,
       file: url ? { url } : undefined,
       spoiler: parsePyBool(args.named.spoiler),
+      line,
     };
   }
 
   if (name === 'Button') {
-    const label = args.named.label ? unquoteString(args.named.label) : undefined;
+    const label = args.named.label ? parsePyStringOrPlaceholder(args.named.label) : undefined;
     const emoji = args.named.emoji ? unquoteString(args.named.emoji) : undefined;
     const url = args.named.url ? unquoteString(args.named.url) : undefined;
     const customId = args.named.custom_id ? unquoteString(args.named.custom_id) : undefined;
@@ -151,34 +180,36 @@ function parsePyComponent(expr: string): DiscordComponent | null {
       url,
       custom_id: customId,
       disabled: parsePyBool(args.named.disabled),
+      line,
     };
   }
 
   if (name === 'ActionRow') {
     const children = args.positional
-      .map(parsePyComponent)
+      .map((c) => parsePyComponent(c))
       .filter((c): c is DiscordComponent => c !== null);
-    return { type: 1, components: children };
+    return { type: 1, components: children, line };
   }
 
   if (name === 'Section') {
     const children = args.positional
-      .map(parsePyComponent)
+      .map((c) => parsePyComponent(c))
       .filter((c): c is DiscordComponent => c !== null);
     const accessory = args.named.accessory ? parsePyComponent(args.named.accessory) ?? undefined : undefined;
-    return { type: 9, components: children, accessory };
+    return { type: 9, components: children, accessory, line };
   }
 
   if (name === 'Container') {
     const accent = args.named.accent_colour ?? args.named.accent_color;
     const children = args.positional
-      .map(parsePyComponent)
+      .map((c) => parsePyComponent(c))
       .filter((c): c is DiscordComponent => c !== null);
     return {
       type: 17,
       accent_color: accent ? parseColorValue(accent) : undefined,
       spoiler: parsePyBool(args.named.spoiler),
       components: children,
+      line,
     };
   }
 
@@ -222,15 +253,12 @@ function parsePyLiteral(raw: string): unknown {
 }
 
 export function parsePythonDocument(text: string): ParsedPreview {
-  const embedVars = new Map<string, { embed: DiscordEmbed; used: boolean }>();
-  const componentVars = new Map<string, { comp: DiscordComponent; used: boolean }>();
-  const fileVars = new Map<string, { file: DiscordAttachment; used: boolean }>();
-  const standaloneEmbeds: DiscordEmbed[] = [];
-  const standaloneComponents: DiscordComponent[] = [];
-  const standaloneFiles: DiscordAttachment[] = [];
-  const messages: DiscordMessageBlock[] = [];
+  const embedDecls: ScopedDecl<DiscordEmbed>[] = [];
+  const compDecls: ScopedDecl<DiscordComponent>[] = [];
+  const fileDecls: ScopedDecl<DiscordAttachment>[] = [];
+  const drafts: DraftMessageBlock[] = [];
 
-  // 1. Coleta discord.Embed(...) / Embed(...)
+  // 1. Coleta todas as declarações discord.Embed(...) mantendo posição exata (evita colisão entre variáveis de mesmo nome)
   const embedRegex = /(?:(\b[a-zA-Z_]\w*)\s*=\s*)?(?:[a-zA-Z_][\w.]*\.)?Embed\s*\(/g;
   let match: RegExpExecArray | null;
 
@@ -240,54 +268,62 @@ export function parsePythonDocument(text: string): ParsedPreview {
     const closeIdx = findMatchingDelimiter(text, openIdx, '(', ')', PY_OPTS);
     if (closeIdx === -1) continue;
 
+    const line = offsetToLine(text, match.index);
+    const endLine = offsetToLine(text, closeIdx);
     const args = parsePyArgs(text.slice(openIdx + 1, closeIdx));
-    const embed: DiscordEmbed = {};
-    if (args.named.title) embed.title = unquoteString(args.named.title);
-    if (args.named.description) embed.description = unquoteString(args.named.description);
+    const embed: DiscordEmbed = { line, label: varName };
+
+    if (args.named.title) embed.title = parsePyStringOrPlaceholder(args.named.title);
+    if (args.named.description) embed.description = parsePyStringOrPlaceholder(args.named.description);
     if (args.named.url) embed.url = unquoteString(args.named.url);
     const rawColor = args.named.color ?? args.named.colour;
     if (rawColor) embed.color = parseColorValue(rawColor);
     if (args.named.timestamp) embed.timestamp = new Date().toISOString();
 
-    if (varName) {
-      embedVars.set(varName, { embed, used: false });
-    } else {
-      standaloneEmbeds.push(embed);
-    }
+    embedDecls.push({
+      varName,
+      startOffset: match.index,
+      endOffset: closeIdx,
+      line,
+      endLine,
+      value: embed,
+      used: false,
+    });
   }
 
-  // 2. Aplica mutações de variável (embed.add_field, set_footer, set_author, set_image, set_thumbnail)
+  // 2. Aplica mutações (add_field, set_footer, etc.) sempre à declaração mais recente anterior da mesma variável
   const methodRegex = /\b([a-zA-Z_]\w*)\.(add_field|set_footer|set_author|set_image|set_thumbnail)\s*\(/g;
   while ((match = methodRegex.exec(text)) !== null) {
-    const entry = embedVars.get(match[1]);
-    if (!entry) continue;
+    const decl = findNearestDecl(embedDecls, match[1], match.index);
+    if (!decl) continue;
 
     const method = match[2];
     const openIdx = match.index + match[0].length - 1;
     const closeIdx = findMatchingDelimiter(text, openIdx, '(', ')', PY_OPTS);
     if (closeIdx === -1) continue;
 
+    decl.endLine = Math.max(decl.endLine, offsetToLine(text, closeIdx));
     const args = parsePyArgs(text.slice(openIdx + 1, closeIdx));
 
     if (method === 'add_field') {
-      const name = unquoteString(args.named.name ?? args.positional[0] ?? '') ?? '';
-      const value = unquoteString(args.named.value ?? args.positional[1] ?? '') ?? '';
+      const name = parsePyStringOrPlaceholder(args.named.name ?? args.positional[0]) ?? '';
+      const value = parsePyStringOrPlaceholder(args.named.value ?? args.positional[1]) ?? '';
       const inline = parsePyBool(args.named.inline ?? args.positional[2]);
-      entry.embed.fields = [...(entry.embed.fields ?? []), { name, value, inline }];
+      decl.value.fields = [...(decl.value.fields ?? []), { name, value, inline }];
     } else if (method === 'set_footer') {
-      const footerText = unquoteString(args.named.text ?? args.positional[0] ?? '') ?? '';
+      const footerText = parsePyStringOrPlaceholder(args.named.text ?? args.positional[0]) ?? '';
       const iconUrl = args.named.icon_url ? unquoteString(args.named.icon_url) : undefined;
-      entry.embed.footer = { text: footerText, icon_url: iconUrl };
+      decl.value.footer = { text: footerText, icon_url: iconUrl };
     } else if (method === 'set_author') {
-      const authorName = unquoteString(args.named.name ?? args.positional[0] ?? '') ?? '';
+      const authorName = parsePyStringOrPlaceholder(args.named.name ?? args.positional[0]) ?? '';
       const iconUrl = args.named.icon_url ? unquoteString(args.named.icon_url) : undefined;
-      entry.embed.author = { name: authorName, icon_url: iconUrl };
+      decl.value.author = { name: authorName, icon_url: iconUrl };
     } else if (method === 'set_image') {
       const url = unquoteString(args.named.url ?? args.positional[0] ?? '');
-      if (url) entry.embed.image = { url };
+      if (url) decl.value.image = { url };
     } else if (method === 'set_thumbnail') {
       const url = unquoteString(args.named.url ?? args.positional[0] ?? '');
-      if (url) entry.embed.thumbnail = { url };
+      if (url) decl.value.thumbnail = { url };
     }
   }
 
@@ -308,12 +344,19 @@ export function parsePythonDocument(text: string): ParsedPreview {
       spoiler: parsePyBool(args.named.spoiler),
     });
     if (att) {
-      if (varName) fileVars.set(varName, { file: att, used: false });
-      else standaloneFiles.push(att);
+      fileDecls.push({
+        varName,
+        startOffset: match.index,
+        endOffset: closeIdx,
+        line: offsetToLine(text, match.index),
+        endLine: offsetToLine(text, closeIdx),
+        value: att,
+        used: false,
+      });
     }
   }
 
-  // 4. Coleta Components V2 e botões (Containers, ActionRows e Buttons de topo)
+  // 4. Coleta Components V2 e botões de topo
   const uiRegex = /(?:(\b[a-zA-Z_]\w*)\s*=\s*)?(?:discord\.)?ui\.(Container|ActionRow|Section|TextDisplay|Separator|Button)\s*\(/g;
   let lastEnd = -1;
   while ((match = uiRegex.exec(text)) !== null) {
@@ -323,41 +366,58 @@ export function parsePythonDocument(text: string): ParsedPreview {
     const closeIdx = findMatchingDelimiter(text, openIdx, '(', ')', PY_OPTS);
     if (closeIdx === -1) continue;
 
+    const line = offsetToLine(text, match.index);
     const expr = text.slice(match.index + (varName ? match[0].indexOf('ui.') : 0), closeIdx + 1);
-    const comp = parsePyComponent(expr);
+    const comp = parsePyComponent(expr, line);
     if (comp) {
       lastEnd = closeIdx;
-      if (varName) componentVars.set(varName, { comp, used: false });
-      else standaloneComponents.push(comp);
+      compDecls.push({
+        varName,
+        startOffset: match.index,
+        endOffset: closeIdx,
+        line,
+        endLine: offsetToLine(text, closeIdx),
+        value: comp,
+        used: false,
+      });
     }
   }
 
-  // 5. Coleta decoradores @discord.ui.button(...)
+  // 5. Coleta decoradores @discord.ui.button(...) individualmente com sua linha
   const decBtnRegex = /@(?:[a-zA-Z_][\w.]*\.)?ui\.button\s*\(/g;
-  const decoratorButtons: DiscordComponent[] = [];
   while ((match = decBtnRegex.exec(text)) !== null) {
     const openIdx = match.index + match[0].length - 1;
     const closeIdx = findMatchingDelimiter(text, openIdx, '(', ')', PY_OPTS);
     if (closeIdx === -1) continue;
-    const btn = parsePyComponent(`Button(${text.slice(openIdx + 1, closeIdx)})`);
-    if (btn) decoratorButtons.push(btn);
-  }
-  if (decoratorButtons.length) {
-    for (let i = 0; i < decoratorButtons.length; i += 5) {
-      standaloneComponents.push({ type: 1, components: decoratorButtons.slice(i, i + 5) });
+    const line = offsetToLine(text, match.index);
+    const btn = parsePyComponent(`Button(${text.slice(openIdx + 1, closeIdx)})`, line);
+    if (btn) {
+      drafts.push({
+        line,
+        endLine: offsetToLine(text, closeIdx),
+        kind: 'component',
+        label: btn.label ? `Botão — ${btn.label}` : 'Botão (@ui.button)',
+        embeds: [],
+        components: [{ type: 1, components: [btn], line }],
+        files: [],
+      });
     }
   }
 
-  // 6. Coleta chamadas .send(...) / .send_message(...) / .followup.send(...)
+  // 6. Coleta chamadas .send(...) / .send_message(...) / .reply(...) vinculando às declarações mais próximas
   const sendRegex = /\.(?:send|send_message|reply|edit_message)\s*\(/g;
   while ((match = sendRegex.exec(text)) !== null) {
     const openIdx = match.index + match[0].length - 1;
     const closeIdx = findMatchingDelimiter(text, openIdx, '(', ')', PY_OPTS);
     if (closeIdx === -1) continue;
 
+    const sendLine = offsetToLine(text, match.index);
+    const sendEndLine = offsetToLine(text, closeIdx);
     const args = parsePyArgs(text.slice(openIdx + 1, closeIdx));
     const msgEmbeds: DiscordEmbed[] = [];
     const msgFiles: DiscordAttachment[] = [];
+    let primaryEmbedDecl: ScopedDecl<DiscordEmbed> | undefined;
+
     const content = args.named.content
       ? unquoteString(args.named.content)
       : args.positional[0]
@@ -365,103 +425,153 @@ export function parsePythonDocument(text: string): ParsedPreview {
         : undefined;
 
     if (args.named.embed) {
-      const entry = embedVars.get(args.named.embed.trim());
-      if (entry) {
-        entry.used = true;
-        msgEmbeds.push(entry.embed);
+      const refName = args.named.embed.trim();
+      const decl = findNearestDecl(embedDecls, refName, match.index);
+      if (decl) {
+        decl.used = true;
+        primaryEmbedDecl = decl;
+        msgEmbeds.push(decl.value);
+      } else {
+        // Verifica se é um Embed(...) inline dentro do send()
+        const inlineDecl = embedDecls.find((d) => !d.used && d.startOffset > openIdx && d.endOffset <= closeIdx);
+        if (inlineDecl) {
+          inlineDecl.used = true;
+          primaryEmbedDecl = inlineDecl;
+          msgEmbeds.push(inlineDecl.value);
+        }
       }
     }
+
     if (args.named.embeds) {
       const rawList = args.named.embeds.trim();
       if (rawList.startsWith('[') && rawList.endsWith(']')) {
         for (const item of splitTopLevel(rawList.slice(1, -1), ',', PY_OPTS)) {
-          const entry = embedVars.get(item.trim());
-          if (entry) {
-            entry.used = true;
-            msgEmbeds.push(entry.embed);
+          const decl = findNearestDecl(embedDecls, item.trim(), match.index);
+          if (decl) {
+            decl.used = true;
+            if (!primaryEmbedDecl) primaryEmbedDecl = decl;
+            msgEmbeds.push(decl.value);
           }
         }
       }
     }
+
     if (args.named.file) {
-      const entry = fileVars.get(args.named.file.trim());
-      if (entry) {
-        entry.used = true;
-        msgFiles.push(entry.file);
+      const decl = findNearestDecl(fileDecls, args.named.file.trim(), match.index);
+      if (decl) {
+        decl.used = true;
+        msgFiles.push(decl.value);
       }
     }
+
     if (args.named.files) {
       const rawList = args.named.files.trim();
       if (rawList.startsWith('[') && rawList.endsWith(']')) {
         for (const item of splitTopLevel(rawList.slice(1, -1), ',', PY_OPTS)) {
-          const entry = fileVars.get(item.trim());
-          if (entry) {
-            entry.used = true;
-            msgFiles.push(entry.file);
+          const decl = findNearestDecl(fileDecls, item.trim(), match.index);
+          if (decl) {
+            decl.used = true;
+            msgFiles.push(decl.value);
           }
         }
       }
     }
 
     if (msgEmbeds.length || msgFiles.length) {
-      messages.push({ content, embeds: msgEmbeds, components: [], files: msgFiles });
+      // Se envia 1 único embed declarado logo acima, posiciona o bloco na declaração do embed para facilitar o CodeLens
+      const anchorLine = msgEmbeds.length === 1 && primaryEmbedDecl ? primaryEmbedDecl.line : sendLine;
+      const anchorEndLine = msgEmbeds.length === 1 && primaryEmbedDecl ? Math.max(primaryEmbedDecl.endLine, sendEndLine) : sendEndLine;
+
+      drafts.push({
+        line: anchorLine,
+        endLine: anchorEndLine,
+        kind: content || msgFiles.length || msgEmbeds.length > 1 ? 'message' : 'embed',
+        varName: msgEmbeds.length === 1 ? primaryEmbedDecl?.varName : undefined,
+        content,
+        embeds: msgEmbeds,
+        components: [],
+        files: msgFiles,
+      });
     }
   }
 
-  // 7. Coleta dicts literais soltos com payload de Embed ou Component V2
+  // 7. Coleta dicts literais soltos com payload de Embed ou Component V2 como blocos individuais
   for (let i = 0; i < text.length; i++) {
     if (text[i] === '{') {
       const closeIdx = findMatchingDelimiter(text, i, '{', '}', PY_OPTS);
       if (closeIdx === -1) continue;
       const obj = parsePyDict(text.slice(i, closeIdx + 1));
       if (obj) {
+        const line = offsetToLine(text, i);
+        const endLine = offsetToLine(text, closeIdx);
         if (isLikelyComponent(obj)) {
-          standaloneComponents.push(obj);
+          obj.line = line;
+          drafts.push({
+            line,
+            endLine,
+            kind: 'component',
+            embeds: [],
+            components: [obj.type === 2 ? { type: 1, components: [obj], line } : obj],
+            files: [],
+          });
           i = closeIdx;
         } else if (isLikelyEmbed(obj)) {
-          standaloneEmbeds.push(obj);
+          obj.line = line;
+          drafts.push({
+            line,
+            endLine,
+            kind: 'embed',
+            embeds: [obj],
+            components: [],
+            files: [],
+          });
           i = closeIdx;
         }
       }
     }
   }
 
-  for (const entry of embedVars.values()) {
-    if (!entry.used) standaloneEmbeds.push(entry.embed);
-  }
-  for (const entry of componentVars.values()) {
-    if (!entry.used) standaloneComponents.push(entry.comp);
-  }
-  for (const entry of fileVars.values()) {
-    if (!entry.used) standaloneFiles.push(entry.file);
-  }
-
-  // Agrupa botões soltos em ActionRows
-  const normalizedComponents: DiscordComponent[] = [];
-  let looseButtons: DiscordComponent[] = [];
-  const flushButtons = () => {
-    if (looseButtons.length) {
-      normalizedComponents.push({ type: 1, components: looseButtons });
-      looseButtons = [];
-    }
-  };
-  for (const c of standaloneComponents) {
-    if (c.type === 2) {
-      looseButtons.push(c);
-    } else {
-      flushButtons();
-      normalizedComponents.push(c);
-    }
-  }
-  flushButtons();
-
-  if (standaloneEmbeds.length || normalizedComponents.length || standaloneFiles.length) {
-    messages.push({
-      embeds: standaloneEmbeds,
-      components: normalizedComponents,
-      files: standaloneFiles,
+  // 8. Cada Embed, Component ou File não referenciado vira um bloco individual na sua linha original
+  for (const decl of embedDecls) {
+    if (decl.used) continue;
+    drafts.push({
+      line: decl.line,
+      endLine: decl.endLine,
+      kind: 'embed',
+      varName: decl.varName,
+      embeds: [decl.value],
+      components: [],
+      files: [],
     });
   }
 
-  return finalizePreview(messages);
+  for (const decl of compDecls) {
+    if (decl.used) continue;
+    const comp = decl.value.type === 2 ? { type: 1, components: [decl.value], line: decl.line } : decl.value;
+    drafts.push({
+      line: decl.line,
+      endLine: decl.endLine,
+      kind: 'component',
+      varName: decl.varName,
+      embeds: [],
+      components: [comp],
+      files: [],
+    });
+  }
+
+  for (const decl of fileDecls) {
+    if (decl.used) continue;
+    drafts.push({
+      line: decl.line,
+      endLine: decl.endLine,
+      kind: 'message',
+      varName: decl.varName,
+      label: `Arquivo — ${decl.value.name}`,
+      embeds: [],
+      components: [],
+      files: [decl.value],
+    });
+  }
+
+  return finalizePreview(drafts);
 }

@@ -18,6 +18,8 @@ export interface DiscordEmbed {
   thumbnail?: { url: string };
   image?: { url: string };
   fields?: DiscordEmbedField[];
+  line?: number;
+  label?: string;
 }
 
 export interface DiscordAttachment {
@@ -52,9 +54,15 @@ export interface DiscordComponent {
   media?: { url: string };
   // Container / ActionRow / Section children
   components?: DiscordComponent[];
+  line?: number;
 }
 
 export interface DiscordMessageBlock {
+  id: string;
+  label: string;
+  line: number;
+  endLine?: number;
+  kind?: 'embed' | 'message' | 'component';
   content?: string;
   embeds: DiscordEmbed[];
   components: DiscordComponent[];
@@ -64,6 +72,8 @@ export interface DiscordMessageBlock {
 export interface ValidationIssue {
   severity: 'error' | 'warning';
   message: string;
+  blockId?: string;
+  line?: number;
 }
 
 export interface ParsedPreview {
@@ -83,5 +93,6 @@ export interface FilePreviewItem {
 
 export interface PreviewWorkspacePayload {
   activeUri: string | null;
+  focusedBlockId: string | null;
   files: FilePreviewItem[];
 }

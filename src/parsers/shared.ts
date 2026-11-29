@@ -64,6 +64,29 @@ export interface ScanOptions {
   backtickRaw?: boolean;
 }
 
+export interface DraftMessageBlock {
+  line: number;
+  endLine?: number;
+  kind?: 'embed' | 'message' | 'component';
+  varName?: string;
+  label?: string;
+  content?: string;
+  embeds: DiscordEmbed[];
+  components: DiscordComponent[];
+  files: DiscordAttachment[];
+}
+
+export function offsetToLine(text: string, offset: number): number {
+  const safeOffset = Math.max(0, Math.min(offset, text.length));
+  let line = 1;
+  for (let i = 0; i < safeOffset; i++) {
+    if (text.charCodeAt(i) === 10) {
+      line++;
+    }
+  }
+  return line;
+}
+
 export function findMatchingDelimiter(
   text: string,
   openIndex: number,
@@ -212,9 +235,13 @@ export function unquoteString(raw: string): string | undefined {
   const s = raw.trim();
   if (!s) return undefined;
 
-  // Concatenação simples ("a" + "b")
   if (s.includes('+')) {
-    const pieces = splitTopLevel(s, '+', { slashComments: true, hashComments: true, tripleQuotes: true, backtickRaw: true });
+    const pieces = splitTopLevel(s, '+', {
+      slashComments: true,
+      hashComments: true,
+      tripleQuotes: true,
+      backtickRaw: true,
+    });
     if (pieces.length > 1) {
       const resolved = pieces.map((p) => unquoteString(p));
       if (resolved.every((r): r is string => typeof r === 'string')) {
@@ -223,7 +250,6 @@ export function unquoteString(raw: string): string | undefined {
     }
   }
 
-  // Prefixo de string Python/C# (f"...", r"...", $"...", @"...")
   const cleaned = s.replace(/^(?:[fFrRuUbB]{1,2}|\$@|@\$|\$|@)(?=['"])/, '');
 
   if (
@@ -337,6 +363,9 @@ export function stripJsonComments(text: string): string {
     if (ch === '/' && next === '*') {
       const end = text.indexOf('*/', i + 2);
       if (end === -1) break;
+      // Preserva quebras de linha dentro do comentário para manter os números de linha intactos
+      const commentBody = text.slice(i, end + 2);
+      out += commentBody.replace(/[^\n]/g, ' ');
       i = end + 2;
       continue;
     }
@@ -348,7 +377,89 @@ export function stripJsonComments(text: string): string {
   return out.replace(/,\s*([}\]])/g, '$1');
 }
 
-export function finalizePreview(messages: DiscordMessageBlock[]): ParsedPreview {
+function cleanSnippet(raw: string | undefined, maxLen = 46): string | undefined {
+  if (!raw) return undefined;
+  const firstLine = raw
+    .split('\n')
+    .map((l) => l.replace(/^#+\s*|-#\s*|\*\*|\*|`/g, '').trim())
+    .find(Boolean);
+  if (!firstLine) return undefined;
+  return firstLine.length > maxLen ? `${firstLine.slice(0, maxLen - 1)}…` : firstLine;
+}
+
+function extractFirstTextDisplay(components: DiscordComponent[]): string | undefined {
+  for (const c of components) {
+    if (c.type === 10 && c.content) return c.content;
+    if (c.components) {
+      const nested = extractFirstTextDisplay(c.components);
+      if (nested) return nested;
+    }
+  }
+  return undefined;
+}
+
+export function buildBlockLabel(draft: DraftMessageBlock, index: number): string {
+  if (draft.label) return draft.label;
+
+  const embedTitle = cleanSnippet(draft.embeds[0]?.title);
+  if (embedTitle) {
+    return draft.varName ? `${draft.varName} — ${embedTitle}` : embedTitle;
+  }
+
+  const embedAuthor = cleanSnippet(draft.embeds[0]?.author?.name);
+  if (embedAuthor) {
+    return draft.varName ? `${draft.varName} — ${embedAuthor}` : embedAuthor;
+  }
+
+  const embedDesc = cleanSnippet(draft.embeds[0]?.description);
+  if (embedDesc) {
+    return draft.varName ? `${draft.varName} — ${embedDesc}` : embedDesc;
+  }
+
+  const v2Text = cleanSnippet(extractFirstTextDisplay(draft.components));
+  if (v2Text) {
+    return draft.varName ? `${draft.varName} — ${v2Text}` : v2Text;
+  }
+
+  const contentText = cleanSnippet(draft.content);
+  if (contentText) {
+    return contentText;
+  }
+
+  if (draft.varName) {
+    return draft.varName;
+  }
+
+  if (draft.embeds.length > 0) return `Embed #${index + 1}`;
+  if (draft.components.length > 0) return `Component #${index + 1}`;
+  return `Mensagem #${index + 1}`;
+}
+
+export function finalizePreview(drafts: DraftMessageBlock[]): ParsedPreview {
+  const sorted = [...drafts].sort((a, b) => (a.line || 1) - (b.line || 1));
+
+  const messages: DiscordMessageBlock[] = sorted.map((draft, idx) => {
+    const kind =
+      draft.kind ??
+      (draft.embeds.length > 0 && draft.components.length === 0 && !draft.content
+        ? 'embed'
+        : draft.components.length > 0 && draft.embeds.length === 0 && !draft.content
+          ? 'component'
+          : 'message');
+
+    return {
+      id: `block-${idx}`,
+      label: buildBlockLabel(draft, idx),
+      line: draft.line || 1,
+      endLine: draft.endLine,
+      kind,
+      content: draft.content,
+      embeds: draft.embeds,
+      components: draft.components,
+      files: draft.files,
+    };
+  });
+
   const embeds = messages.flatMap((m) => m.embeds);
   const components = messages.flatMap((m) => m.components);
   const issues = validateMessages(messages);
@@ -367,7 +478,7 @@ export function isMessagePayload(val: unknown): val is Record<string, unknown> {
   );
 }
 
-export function toMessageBlock(obj: Record<string, unknown>): DiscordMessageBlock | null {
+export function toMessageBlock(obj: Record<string, unknown>): Omit<DraftMessageBlock, 'line'> | null {
   const content = typeof obj.content === 'string' ? obj.content : undefined;
   const embeds = Array.isArray(obj.embeds) ? obj.embeds.flat().filter(isLikelyEmbed) : [];
   const components = Array.isArray(obj.components) ? obj.components.flat().filter(isLikelyComponent) : [];
@@ -444,11 +555,13 @@ export function validateMessages(messages: DiscordMessageBlock[]): ValidationIss
   const issues: ValidationIssue[] = [];
 
   messages.forEach((msg, msgIdx) => {
-    const msgPrefix = messages.length > 1 ? `Msg #${msgIdx + 1} — ` : '';
+    const msgPrefix = messages.length > 1 ? `[Ln ${msg.line}] ` : '';
 
     if (msg.embeds.length > 10) {
       issues.push({
         severity: 'error',
+        blockId: msg.id,
+        line: msg.line,
         message: `${msgPrefix}Máximo de 10 embeds por mensagem (encontrados: ${msg.embeds.length}).`,
       });
     }
@@ -457,6 +570,8 @@ export function validateMessages(messages: DiscordMessageBlock[]): ValidationIss
     if (hasV2 && msg.embeds.length > 0) {
       issues.push({
         severity: 'warning',
+        blockId: msg.id,
+        line: msg.line,
         message: `${msgPrefix}Components V2 (IS_COMPONENTS_V2) não podem ser enviados junto com embeds legados na mesma mensagem.`,
       });
     }
@@ -464,32 +579,57 @@ export function validateMessages(messages: DiscordMessageBlock[]): ValidationIss
     let messageEmbedTotal = 0;
 
     msg.embeds.forEach((embed, idx) => {
-      const prefix = `${msgPrefix}Embed #${idx + 1}`;
+      const prefix = msg.embeds.length > 1 ? `${msgPrefix}Embed #${idx + 1}` : `${msgPrefix}Embed`;
       let total = 0;
 
       if (embed.title) {
         total += embed.title.length;
         if (embed.title.length > 256) {
-          issues.push({ severity: 'error', message: `${prefix}: título excede 256 caracteres (${embed.title.length}).` });
+          issues.push({
+            severity: 'error',
+            blockId: msg.id,
+            line: embed.line ?? msg.line,
+            message: `${prefix}: título excede 256 caracteres (${embed.title.length}).`,
+          });
         }
       }
       if (embed.description) {
         total += embed.description.length;
         if (embed.description.length > 4096) {
-          issues.push({ severity: 'error', message: `${prefix}: descrição excede 4096 caracteres.` });
+          issues.push({
+            severity: 'error',
+            blockId: msg.id,
+            line: embed.line ?? msg.line,
+            message: `${prefix}: descrição excede 4096 caracteres.`,
+          });
         }
       }
       if (embed.fields) {
         if (embed.fields.length > 25) {
-          issues.push({ severity: 'error', message: `${prefix}: máximo de 25 fields (encontrados: ${embed.fields.length}).` });
+          issues.push({
+            severity: 'error',
+            blockId: msg.id,
+            line: embed.line ?? msg.line,
+            message: `${prefix}: máximo de 25 fields (encontrados: ${embed.fields.length}).`,
+          });
         }
         embed.fields.forEach((f, fIdx) => {
           total += (f.name?.length ?? 0) + (f.value?.length ?? 0);
           if ((f.name?.length ?? 0) > 256) {
-            issues.push({ severity: 'error', message: `${prefix}, field #${fIdx + 1}: nome excede 256 caracteres.` });
+            issues.push({
+              severity: 'error',
+              blockId: msg.id,
+              line: embed.line ?? msg.line,
+              message: `${prefix}, field #${fIdx + 1}: nome excede 256 caracteres.`,
+            });
           }
           if ((f.value?.length ?? 0) > 1024) {
-            issues.push({ severity: 'error', message: `${prefix}, field #${fIdx + 1}: valor excede 1024 caracteres.` });
+            issues.push({
+              severity: 'error',
+              blockId: msg.id,
+              line: embed.line ?? msg.line,
+              message: `${prefix}, field #${fIdx + 1}: valor excede 1024 caracteres.`,
+            });
           }
         });
       }
@@ -502,6 +642,8 @@ export function validateMessages(messages: DiscordMessageBlock[]): ValidationIss
     if (messageEmbedTotal > 6000) {
       issues.push({
         severity: 'error',
+        blockId: msg.id,
+        line: msg.line,
         message: `${msgPrefix}Soma total dos embeds excede 6000 caracteres (${messageEmbedTotal}).`,
       });
     }
@@ -509,16 +651,28 @@ export function validateMessages(messages: DiscordMessageBlock[]): ValidationIss
     const walkComponents = (list: DiscordComponent[]) => {
       for (const comp of list) {
         if (comp.type === 1 && (comp.components?.length ?? 0) > 5) {
-          issues.push({ severity: 'error', message: `${msgPrefix}ActionRow suporta no máximo 5 botões por linha.` });
+          issues.push({
+            severity: 'error',
+            blockId: msg.id,
+            line: comp.line ?? msg.line,
+            message: `${msgPrefix}ActionRow suporta no máximo 5 botões por linha.`,
+          });
         }
         if (comp.type === 2 && (comp.label?.length ?? 0) > 80) {
-          issues.push({ severity: 'error', message: `${msgPrefix}Botão "${comp.label?.slice(0, 20)}..." excede 80 caracteres.` });
+          issues.push({
+            severity: 'error',
+            blockId: msg.id,
+            line: comp.line ?? msg.line,
+            message: `${msgPrefix}Botão "${comp.label?.slice(0, 20)}..." excede 80 caracteres.`,
+          });
         }
         if (comp.components) walkComponents(comp.components);
         if (comp.accessory) walkComponents([comp.accessory]);
       }
     };
     walkComponents(msg.components);
+
+    void msgIdx;
   });
 
   return issues;
