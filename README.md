@@ -250,12 +250,17 @@ Abra uma issue na [**página de Issues do GitHub**](https://github.com/thekallum
 
 ## <a id="licenca"></a>⚖️ Licença
 
-Este projeto é distribuído sob a **Mozilla Public License 2.0 (MPL-2.0)**.
+Este projeto está licenciado sob a **Mozilla Public License 2.0 (MPL-2.0)**.
 
-- ✅ **Uso livre:** Pode ser usado livremente em projetos pessoais ou comerciais.
-- ⚠️ **Modificações em arquivos originais:** Caso altere arquivos do código-fonte e distribua uma versão modificada, essas alterações devem permanecer abertas sob a MPL-2.0, mantendo os créditos ao autor ([**Kallum**](https://github.com/thekallum)).
+### Resumo:
+* ✅ **Você pode:** Usar comercialmente, modificar, distribuir, usar de forma privada e contar com a concessão de patentes dos contribuidores.
+* ❌ **Você NÃO pode:** Usar o nome, as marcas ou os logotipos do autor sem permissão, nem responsabilizá-lo pelo uso do software.
+* 🏷️ **Obrigatório:** Disponibilizar o código-fonte dos arquivos cobertos pela licença, incluindo as suas modificações, sob a mesma MPL 2.0 (*copyleft* por arquivo), e manter os avisos de licença e de copyright.
+* 🧩 **Flexibilidade:** Você pode combinar o código com arquivos próprios, que podem ter outra licença, desde que cumpra a MPL 2.0 nos arquivos cobertos por ela.
+* 🛡️ **Garantia:** O software é fornecido "como está", sem garantias de qualquer tipo.
 
-Consulte o texto integral em [mozilla.org/MPL/2.0](https://www.mozilla.org/en-US/MPL/2.0/) ou no arquivo [LICENSE](./LICENSE).
+> [!NOTE]
+> Este resumo não substitui a licença. Para ler o texto legal completo, consulte o arquivo [LICENSE](./LICENSE) neste repositório ou a [página oficial da MPL 2.0](https://www.mozilla.org/en-US/MPL/2.0/).
 
 ---
 
