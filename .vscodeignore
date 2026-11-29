@@ -4,6 +4,8 @@ src/**
 node_modules/**
 out/**
 tsconfig.json
+package-lock.json
+.gitignore
 **/*.map
 **/*.ts
 *.vsix

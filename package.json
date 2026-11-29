@@ -1,7 +1,7 @@
 {
-  "name": "discord-ui-preview",
-  "displayName": "Live UI Preview for Discord",
-  "description": "Live preview em tempo real de Embeds, Components V2 e anexos do Discord direto no VS Code.",
+  "name": "embed-ui-preview",
+  "displayName": "Live UI Preview for Embeds",
+  "description": "Live preview em tempo real de Embeds, Components V2 e anexos direto no VS Code.",
   "version": "0.1.0",
   "publisher": "thekallum",
   "license": "MPL-2.0",
@@ -25,7 +25,7 @@
     "commands": [
       {
         "command": "discordPreview.open",
-        "title": "Discord UI: Abrir Live Preview",
+        "title": "Embed UI: Abrir Live Preview",
         "icon": "$(open-preview)"
       }
     ],
