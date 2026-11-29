@@ -7,6 +7,37 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-11-29
+
+### Adicionado
+- **Suporte a Python (`.py`):** análise estática para `discord.py`, `py-cord` e `nextcord`, reconhecendo `Embed`, mutações (`add_field`, `set_footer`, `set_author`, `set_image`, `set_thumbnail`), Components V2 (`ui.Container`, `ui.TextDisplay`, `ui.Separator`, `ui.Section`, `ui.Thumbnail`, `ui.File`, `ui.ActionRow`, `ui.Button`), decoradores `@ui.button`, anexos `discord.File`, dicionários literais e chamadas `.send()` / `.send_message()`.
+- **Suporte a Go (`.go`):** reconhecimento de structs do `discordgo` (`MessageEmbed`, `MessageSend`, `ActionsRow`, `Button`, `ComponentEmoji`, `MessageEmbedField`, `MessageEmbedAuthor`, `MessageEmbedFooter`, `MessageEmbedImage` e `MessageEmbedThumbnail`).
+- **Suporte a C# (`.cs`):** leitura de builders fluentes do `Discord.Net` (`EmbedBuilder.With*`, `ButtonBuilder.With*` e `ComponentBuilder.WithButton`).
+- **Suporte a Java (`.java`):** leitura de builders e botões do `JDA` (`EmbedBuilder.set*`, `addField` e fábricas `Button.primary/secondary/success/danger/link`).
+- **Suporte a JSONC, TSX e JSX:** compatibilidade com JSON comentado (`.jsonc`) e arquivos React (`.tsx` e `.jsx`).
+- **Arquitetura modular de parsers:** separação da lógica em `src/parsers/` (`shared.ts`, `pythonParser.ts`, `goParser.ts` e `csharpJavaParser.ts`), mantendo o bundle leve e sem dependências nativas.
+
+### Alterado
+- **Seletor multi-arquivo e menu do editor:** botão de preview no topo do editor e seletor rápido (`+`) atualizados para listar e monitorar arquivos `.ts`, `.tsx`, `.js`, `.jsx`, `.json`, `.jsonc`, `.py`, `.go`, `.cs` e `.java`.
+
+## [0.3.0] - 2026-11-29
+
+### Alterado
+- **Reformulação do `README.md` focada no usuário final:** documentação reorganizada com foco na instalação pelo VS Code Marketplace (`thekallum.embed-ui-preview`), guia rápido de uso, tabela de controles do painel, exemplos prontos de Embeds e Components V2 e resumo dos limites validados da API do Discord.
+
+### Corrigido
+- **Badges do `README.md`:** substituição dos endpoints descontinuados (`RETIRED BADGE`) do Shields.io por badges funcionais de instalação no Marketplace e versão sincronizada com o `package.json`.
+- **Workflow de publicação no GitHub Actions:** ajuste no `.github/workflows/publish.yml` para empacotamento único em `.vsix` e publicação automatizada no VS Code Marketplace via `VSCE_PAT`.
+
+## [0.2.0] - 2026-11-29
+
+### Adicionado
+- **Publicação no VS Code Marketplace:** configuração de metadados oficiais (`thekallum.embed-ui-preview`), ícone da extensão, `README.md` inicial e empacotamento otimizado com `esbuild` e `.vscodeignore`.
+- **Pipeline de Release (CI/CD):** criação do workflow em `.github/workflows/publish.yml` para build, empacotamento `.vsix` e publicação automática a partir de tags `v*`.
+
+### Alterado
+- **Licença do projeto:** adoção da **Mozilla Public License 2.0 (MPL-2.0)** no arquivo `LICENSE` e no manifesto `package.json`.
+
 ## [0.1.0] - 2026-11-29
 
 ### Adicionado
@@ -18,5 +49,8 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/lang/pt-BR/).
 - **Controles rápidos na barra superior:** alternância entre modo claro/escuro (ícone Sol/Lua) e simulação de destaque de menção (`@`).
 - **Validação em tempo real da API do Discord:** alertas automáticos para limites de caracteres em embeds (título, descrição, fields e soma total de 6000), limite de 10 embeds por mensagem, limite de 5 botões por `ActionRow` e conflito entre `IS_COMPONENTS_V2` e embeds legados.
 
-[Unreleased]: https://github.com/thekallum/discord-ui-preview/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/thekallum/discord-ui-preview/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/thekallum/discord-ui-preview/compare/v0.3.0...v0.4.0
+[0.3.0]: https://github.com/thekallum/discord-ui-preview/compare/v0.2.0...v0.3.0
+[0.2.0]: https://github.com/thekallum/discord-ui-preview/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/thekallum/discord-ui-preview/releases/tag/v0.1.0
