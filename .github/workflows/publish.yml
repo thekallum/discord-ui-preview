@@ -10,7 +10,6 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
-      id-token: write
 
     steps:
       - uses: actions/checkout@v4
@@ -24,13 +23,15 @@ jobs:
         run: npm ci
 
       - name: Build & Package VSIX
-        run: npx @vscode/vsce package
+        run: npx @vscode/vsce package --out extension.vsix
 
-      - name: Publish to VS Code Marketplace (OIDC)
-        run: npx @vscode/vsce publish --oidc
+      - name: Publish to VS Code Marketplace
+        run: npx @vscode/vsce publish --packagePath extension.vsix -p "$VSCE_PAT"
+        env:
+          VSCE_PAT: ${{ secrets.VSCE_PAT }}
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          files: '*.vsix'
+          files: extension.vsix
           generate_release_notes: true
