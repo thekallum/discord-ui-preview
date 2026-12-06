@@ -14,10 +14,6 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/lang/pt-BR/).
 - **Padronização de iconografia SVG:** inclusão de ícones SVG minimalistas em todos os botões da interface (ações do simulador, posição de encaixe, barra de abas, navegação de linha, foco e remoção de itens).
 - **Modo compacto responsivo nas laterais:** ocultação automática dos rótulos de texto nos botões de encaixe e de ação do simulador quando acoplado à esquerda ou à direita, mantendo tooltips explicativos.
 
-### Alterado
-- **Controles do canto superior direito:** botões de Simulador de Variáveis (com indicador discreto de variáveis detectadas), Destaque de Menção e Modo Claro/Escuro simplificados para exibição apenas com ícone SVG, sem texto.
-- **CodeLens e barra de foco individual:** o atalho acima de cada bloco no editor exibe apenas o ícone `$(open-preview)` (com o nome do embed no tooltip), e o selo textual `INDIVIDUAL` no painel foi substituído pelo ícone SVG correspondente.
-
 ## [0.6.0] - 2026-12-06
 
 ### Adicionado
