@@ -28,7 +28,18 @@
     "Other"
   ],
   "main": "./dist/extension.js",
-  "activationEvents": [],
+"activationEvents": [
+  "onLanguage:typescript",
+  "onLanguage:typescriptreact",
+  "onLanguage:javascript",
+  "onLanguage:javascriptreact",
+  "onLanguage:json",
+  "onLanguage:jsonc",
+  "onLanguage:python",
+  "onLanguage:go",
+  "onLanguage:csharp",
+  "onLanguage:java"
+],
   "contributes": {
     "commands": [
       {

@@ -7,6 +7,21 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-06
+
+### Adicionado
+
+- **Simulador de Variáveis e Placeholders (`{x}`):** nova gaveta integrada ao painel de preview que detecta automaticamente variáveis dinâmicas (`{variavel}`, `${expr}`, `f"..."`, argumentos variáveis e cores dinâmicas) e permite preenchê-las em tempo real para simular a mensagem exata do bot.
+- **Pills clicáveis dentro do preview:** qualquer placeholder não preenchido aparece destacado como badge clicável diretamente no embed/componente — ao clicar, o simulador abre já focado naquela variável.
+- **Preenchimento automático inteligente:** botão **Preencher exemplos** que sugere valores realistas de acordo com o nome da variável (menções, IDs, datas, URLs, notas, cores hex, status, etc.).
+- **Presets compartilháveis (`.discord-preview.json`):** persistência automática das variáveis no `workspaceState` do VS Code e botões para salvar ou carregar presets em `.discord-preview.json` na raiz do projeto, além de suporte a variáveis personalizadas.
+- **Resolução de constantes locais nos parsers:** constantes primitivas (`string`, `number` e `boolean`) declaradas no mesmo arquivo agora são resolvidas automaticamente em TypeScript, JavaScript, Python, Go, C# e Java antes da renderização.
+
+### Alterado
+
+- **Recálculo dinâmico de limites da API:** o validador de limites do Discord (título, descrição, fields, total de 6.000 caracteres e labels) passa a reavaliar os tamanhos usando os valores simulados em tempo real.
+- **Ativação automática por linguagem (`activationEvents`):** o CodeLens `Preview individual` agora aparece assim que qualquer arquivo suportado é aberto no editor, sem precisar abrir o painel antes.
+
 ## [0.5.0] - 2026-11-29
 
 ### Adicionado
@@ -73,7 +88,8 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/lang/pt-BR/).
 - **Controles rápidos na barra superior:** alternância entre modo claro/escuro (ícone Sol/Lua) e simulação de destaque de menção (`@`).
 - **Validação em tempo real da API do Discord:** alertas automáticos para limites de caracteres em embeds (título, descrição, fields e soma total de 6000), limite de 10 embeds por mensagem, limite de 5 botões por `ActionRow` e conflito entre `IS_COMPONENTS_V2` e embeds legados.
 
-[Unreleased]: https://github.com/thekallum/discord-ui-preview/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/thekallum/discord-ui-preview/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/thekallum/discord-ui-preview/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/thekallum/discord-ui-preview/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/thekallum/discord-ui-preview/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/thekallum/discord-ui-preview/compare/v0.2.0...v0.3.0

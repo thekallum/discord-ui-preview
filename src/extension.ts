@@ -1,12 +1,11 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+// src/extension.ts
 import * as vscode from 'vscode';
 import * as path from 'path';
 import { parseDocument } from './parser';
+import { applyVariablesToPreview } from './parsers/shared';
 import { PreviewPanel, WebviewActionMessage } from './previewPanel';
-import { DiscordCodeLensProvider } from './codeLensProvider';
-import { FilePreviewItem } from './types';
+import { DiscordPreviewCodeLensProvider } from './codeLensProvider';
+import { FilePreviewItem, VariableMap } from './types';
 
 const SUPPORTED_LANGUAGES = new Set([
   'typescript',
@@ -21,6 +20,9 @@ const SUPPORTED_LANGUAGES = new Set([
   'java',
 ]);
 
+const VARIABLES_STATE_KEY = 'discordPreview.variables';
+const PRESET_FILENAME = '.discord-preview.json';
+
 interface TrackedFile {
   uri: vscode.Uri;
   pinned: boolean;
@@ -30,13 +32,75 @@ export function activate(context: vscode.ExtensionContext): void {
   let debounceTimer: NodeJS.Timeout | undefined;
   const trackedFiles = new Map<string, TrackedFile>();
   let activeUri: string | null = null;
-  let focusedBlockId: string | null = null;
+  let focusedMessageId: string | null = null;
+  let variables: VariableMap = context.workspaceState.get<VariableMap>(VARIABLES_STATE_KEY, {});
+
+  const codeLensProvider = new DiscordPreviewCodeLensProvider();
+  const languageSelector: vscode.DocumentSelector = Array.from(SUPPORTED_LANGUAGES).map((language) => ({
+    language,
+  }));
 
   const isSupportedDoc = (doc: vscode.TextDocument): boolean => {
     return (
       SUPPORTED_LANGUAGES.has(doc.languageId) &&
       (doc.uri.scheme === 'file' || doc.uri.scheme === 'untitled')
     );
+  };
+
+  const getPresetUri = (): vscode.Uri | undefined => {
+    const folder = vscode.workspace.workspaceFolders?.[0];
+    return folder ? vscode.Uri.joinPath(folder.uri, PRESET_FILENAME) : undefined;
+  };
+
+  const presetFileExists = async (): Promise<boolean> => {
+    const presetUri = getPresetUri();
+    if (!presetUri) return false;
+    try {
+      await vscode.workspace.fs.stat(presetUri);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  const loadPresetFromDisk = async (silent = false): Promise<boolean> => {
+    const presetUri = getPresetUri();
+    if (!presetUri) return false;
+    try {
+      const rawBytes = await vscode.workspace.fs.readFile(presetUri);
+      const parsed = JSON.parse(Buffer.from(rawBytes).toString('utf8'));
+      const source = parsed && typeof parsed.variables === 'object' ? parsed.variables : parsed;
+      if (source && typeof source === 'object' && !Array.isArray(source)) {
+        const cleaned: VariableMap = {};
+        for (const [k, v] of Object.entries(source)) {
+          if (typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean') {
+            cleaned[k] = String(v);
+          }
+        }
+        variables = cleaned;
+        await context.workspaceState.update(VARIABLES_STATE_KEY, variables);
+        if (!silent) {
+          vscode.window.showInformationMessage(`Variáveis carregadas de ${PRESET_FILENAME}.`);
+        }
+        return true;
+      }
+    } catch {
+      if (!silent) {
+        vscode.window.showErrorMessage(`Não foi possível ler ${PRESET_FILENAME}. Verifique se o JSON é válido.`);
+      }
+    }
+    return false;
+  };
+
+  const savePresetToDisk = async (): Promise<void> => {
+    const presetUri = getPresetUri();
+    if (!presetUri) {
+      vscode.window.showWarningMessage('Abra uma pasta/workspace no VS Code para salvar o arquivo .discord-preview.json.');
+      return;
+    }
+    const content = JSON.stringify({ variables }, null, 2) + '\n';
+    await vscode.workspace.fs.writeFile(presetUri, Buffer.from(content, 'utf8'));
+    vscode.window.showInformationMessage(`Preset salvo em ${PRESET_FILENAME}.`);
   };
 
   const seedOpenDocuments = () => {
@@ -63,9 +127,7 @@ export function activate(context: vscode.ExtensionContext): void {
   };
 
   const syncPanel = async () => {
-    if (!PreviewPanel.currentPanel) {
-      return;
-    }
+    if (!PreviewPanel.currentPanel) return;
 
     const items: FilePreviewItem[] = [];
 
@@ -80,13 +142,15 @@ export function activate(context: vscode.ExtensionContext): void {
           continue;
         }
 
-        const preview = parseDocument(doc.getText(), doc.languageId);
+        const rawPreview = parseDocument(doc.getText(), doc.languageId);
+        const simulatedPreview = applyVariablesToPreview(rawPreview, variables);
+
         items.push({
           uri: key,
           fileName: path.basename(doc.fileName),
           relativePath: vscode.workspace.asRelativePath(doc.uri, false),
           pinned: entry.pinned,
-          preview,
+          preview: simulatedPreview,
         });
       } catch {
         trackedFiles.delete(key);
@@ -95,50 +159,30 @@ export function activate(context: vscode.ExtensionContext): void {
 
     if (activeUri && !trackedFiles.has(activeUri)) {
       activeUri = items[0]?.uri ?? null;
-      focusedBlockId = null;
+      focusedMessageId = null;
     }
 
-    if (focusedBlockId && activeUri) {
-      const activeItem = items.find((i) => i.uri === activeUri);
-      const exists = activeItem?.preview.messages.some((m) => m.id === focusedBlockId);
-      if (!exists) {
-        focusedBlockId = null;
-      }
-    }
+    const hasPresetFile = await presetFileExists();
 
     PreviewPanel.currentPanel.updateWorkspace({
       activeUri,
-      focusedBlockId,
+      focusedMessageId,
+      variables,
+      hasPresetFile,
       files: items,
     });
-  };
-
-  const revealLineInEditor = async (uriString: string, lineNumber: number) => {
-    const entry = trackedFiles.get(uriString);
-    const targetUri = entry?.uri ?? vscode.Uri.parse(uriString);
-
-    try {
-      const doc = await vscode.workspace.openTextDocument(targetUri);
-      const editor = await vscode.window.showTextDocument(doc, {
-        viewColumn: vscode.ViewColumn.One,
-        preserveFocus: false,
-      });
-
-      const zeroLine = Math.max(0, Math.min(lineNumber - 1, doc.lineCount - 1));
-      const lineText = doc.lineAt(zeroLine);
-      const range = new vscode.Range(zeroLine, lineText.firstNonWhitespaceCharacterIndex, zeroLine, lineText.text.length);
-
-      editor.selection = new vscode.Selection(range.start, range.end);
-      editor.revealRange(range, vscode.TextEditorRevealType.InCenter);
-    } catch {
-      // Ignora se o arquivo não estiver mais acessível
-    }
   };
 
   const handleWebviewMessage = async (msg: WebviewActionMessage) => {
     if (msg.type === 'selectFile') {
       activeUri = msg.uri;
-      focusedBlockId = null;
+      focusedMessageId = null;
+      await syncPanel();
+      return;
+    }
+
+    if (msg.type === 'focusMessage') {
+      focusedMessageId = msg.messageId;
       await syncPanel();
       return;
     }
@@ -153,16 +197,15 @@ export function activate(context: vscode.ExtensionContext): void {
     }
 
     if (msg.type === 'revealLine') {
-      await revealLineInEditor(msg.uri, msg.line);
-      return;
-    }
-
-    if (msg.type === 'focusBlock') {
-      if (msg.uri) {
-        activeUri = msg.uri;
+      const entry = trackedFiles.get(msg.uri);
+      if (entry) {
+        const doc = await vscode.workspace.openTextDocument(entry.uri);
+        const editor = await vscode.window.showTextDocument(doc, vscode.ViewColumn.One);
+        const targetLine = Math.max(0, Math.min(msg.line - 1, doc.lineCount - 1));
+        const pos = new vscode.Position(targetLine, 0);
+        editor.selection = new vscode.Selection(pos, pos);
+        editor.revealRange(new vscode.Range(pos, pos), vscode.TextEditorRevealType.InCenter);
       }
-      focusedBlockId = msg.blockId;
-      await syncPanel();
       return;
     }
 
@@ -170,9 +213,29 @@ export function activate(context: vscode.ExtensionContext): void {
       trackedFiles.delete(msg.uri);
       if (activeUri === msg.uri) {
         activeUri = trackedFiles.keys().next().value ?? null;
-        focusedBlockId = null;
+        focusedMessageId = null;
       }
       await syncPanel();
+      return;
+    }
+
+    if (msg.type === 'updateVariables') {
+      variables = msg.variables ?? {};
+      await context.workspaceState.update(VARIABLES_STATE_KEY, variables);
+      await syncPanel();
+      return;
+    }
+
+    if (msg.type === 'savePreset') {
+      await savePresetToDisk();
+      await syncPanel();
+      return;
+    }
+
+    if (msg.type === 'loadPreset') {
+      if (await loadPresetFromDisk(false)) {
+        await syncPanel();
+      }
       return;
     }
 
@@ -184,7 +247,7 @@ export function activate(context: vscode.ExtensionContext): void {
       );
 
       const candidates = uris
-        .filter((u) => !trackedFiles.has(u.toString()))
+        .filter((u) => !trackedFiles.has(u.toString()) && path.basename(u.fsPath) !== PRESET_FILENAME)
         .map((u) => ({
           label: path.basename(u.fsPath),
           description: vscode.workspace.asRelativePath(u, false),
@@ -201,59 +264,49 @@ export function activate(context: vscode.ExtensionContext): void {
         placeHolder: 'Selecione um ou mais arquivos para adicionar ao Discord UI Preview',
       });
 
-      if (!picked?.length) {
-        return;
-      }
+      if (!picked?.length) return;
 
       for (const item of picked) {
         trackedFiles.set(item.uri.toString(), { uri: item.uri, pinned: true });
       }
       activeUri = picked[0].uri.toString();
-      focusedBlockId = null;
+      focusedMessageId = null;
       await syncPanel();
     }
   };
 
-  // CodeLens: botão "Preview individual" diretamente acima de cada Embed/Component no código
-  const codeLensProvider = new DiscordCodeLensProvider();
-  const codeLensSelector: vscode.DocumentSelector = [...SUPPORTED_LANGUAGES].map((language) => ({
-    language,
-  }));
-  const codeLensReg = vscode.languages.registerCodeLensProvider(codeLensSelector, codeLensProvider);
+  // Se houver .discord-preview.json no workspace e nenhuma variável salva ainda, carrega automaticamente
+  if (Object.keys(variables).length === 0) {
+    void loadPresetFromDisk(true);
+  }
 
-  // Abrir lista completa do arquivo
   const openCommand = vscode.commands.registerCommand('discordPreview.open', async () => {
-    focusedBlockId = null;
     PreviewPanel.createOrShow(handleWebviewMessage);
+    focusedMessageId = null;
     seedOpenDocuments();
     await syncPanel();
   });
 
-  // Abrir preview focado em um único embed/componente (chamado pelo CodeLens)
   const openItemCommand = vscode.commands.registerCommand(
     'discordPreview.openItem',
-    async (uri?: vscode.Uri, blockId?: string) => {
-      const targetUri = uri ?? vscode.window.activeTextEditor?.document.uri;
-      if (!targetUri) return;
-
-      const key = targetUri.toString();
-      if (!trackedFiles.has(key)) {
-        trackedFiles.set(key, { uri: targetUri, pinned: false });
-      }
-
-      activeUri = key;
-      focusedBlockId = blockId ?? null;
-
+    async (uri: vscode.Uri, messageId: string) => {
       PreviewPanel.createOrShow(handleWebviewMessage);
+      const key = uri.toString();
+      if (!trackedFiles.has(key)) {
+        trackedFiles.set(key, { uri, pinned: false });
+      }
+      activeUri = key;
+      focusedMessageId = messageId;
       await syncPanel();
     }
   );
+
+  const codeLensReg = vscode.languages.registerCodeLensProvider(languageSelector, codeLensProvider);
 
   const onChangeDoc = vscode.workspace.onDidChangeTextDocument((event) => {
     if (isSupportedDoc(event.document)) {
       codeLensProvider.refresh();
     }
-
     if (!PreviewPanel.currentPanel) return;
     const key = event.document.uri.toString();
     if (!trackedFiles.has(key)) return;
@@ -272,21 +325,12 @@ export function activate(context: vscode.ExtensionContext): void {
     if (!trackedFiles.has(key)) {
       trackedFiles.set(key, { uri: editor.document.uri, pinned: false });
     }
-    if (activeUri !== key) {
-      activeUri = key;
-      focusedBlockId = null;
-    }
+    activeUri = key;
+    focusedMessageId = null;
     void syncPanel();
   });
 
-  context.subscriptions.push(
-    codeLensProvider,
-    codeLensReg,
-    openCommand,
-    openItemCommand,
-    onChangeDoc,
-    onChangeEditor
-  );
+  context.subscriptions.push(openCommand, openItemCommand, codeLensReg, onChangeDoc, onChangeEditor);
 }
 
 export function deactivate(): void {}

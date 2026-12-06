@@ -1,13 +1,19 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import { DiscordComponent, DiscordEmbed, DiscordEmbedField, ParsedPreview } from '../types';
+// src/parsers/goParser.ts
 import {
-  DraftMessageBlock,
+  DiscordComponent,
+  DiscordEmbed,
+  DiscordEmbedField,
+  DiscordMessageBlock,
+  ParsedPreview,
+} from '../types';
+import {
+  deriveBlockLabel,
   finalizePreview,
   findMatchingDelimiter,
-  offsetToLine,
+  getLineNumber,
   parseColorValue,
+  PrimitiveConst,
+  resolveDynamicText,
   ScanOptions,
   splitTopLevel,
   unquoteString,
@@ -23,23 +29,19 @@ const GO_BUTTON_STYLES: Record<string, number> = {
   LinkButton: 5,
 };
 
-interface GoEmbedDecl {
-  varName: string;
-  startOffset: number;
-  line: number;
-  endLine: number;
-  embed: DiscordEmbed;
-  used: boolean;
-}
-
-function findNearestGoEmbed(decls: GoEmbedDecl[], varName: string, beforeOffset: number): GoEmbedDecl | undefined {
-  let best: GoEmbedDecl | undefined;
-  for (const d of decls) {
-    if (d.varName === varName && d.startOffset < beforeOffset) {
-      if (!best || d.startOffset > best.startOffset) best = d;
-    }
+function collectGoConstants(text: string): Map<string, PrimitiveConst> {
+  const constants = new Map<string, PrimitiveConst>();
+  const regex = /\b(?:const|var)?\s*([a-zA-Z_]\w*)\s*:?=\s*("[^"\n]*"|`[^`]*`|0[xX][0-9a-fA-F_]+|\d+)/g;
+  let match: RegExpExecArray | null;
+  while ((match = regex.exec(text)) !== null) {
+    const name = match[1];
+    const raw = match[2];
+    const str = unquoteString(raw);
+    if (str !== undefined) constants.set(name, str);
+    else if (/^0[xX]/.test(raw)) constants.set(name, parseInt(raw.slice(2).replace(/_/g, ''), 16));
+    else if (/^\d+$/.test(raw)) constants.set(name, Number(raw));
   }
-  return best;
+  return constants;
 }
 
 function parseGoStructFields(body: string): Record<string, string> {
@@ -62,14 +64,14 @@ function extractStructBody(expr: string): string | null {
   return expr.slice(openIdx + 1, closeIdx);
 }
 
-function parseGoEmbed(body: string, line?: number, varName?: string): DiscordEmbed {
+function parseGoEmbed(body: string, constants: Map<string, PrimitiveConst>): DiscordEmbed {
   const f = parseGoStructFields(body);
-  const embed: DiscordEmbed = { line, label: varName };
+  const embed: DiscordEmbed = {};
 
-  if (f.Title) embed.title = unquoteString(f.Title);
-  if (f.Description) embed.description = unquoteString(f.Description);
-  if (f.URL) embed.url = unquoteString(f.URL);
-  if (f.Color) embed.color = parseColorValue(f.Color);
+  if (f.Title) embed.title = resolveDynamicText(f.Title, constants, GO_OPTS);
+  if (f.Description) embed.description = resolveDynamicText(f.Description, constants, GO_OPTS);
+  if (f.URL) embed.url = resolveDynamicText(f.URL, constants, GO_OPTS);
+  if (f.Color) embed.color = parseColorValue(f.Color, constants);
   if (f.Timestamp) embed.timestamp = unquoteString(f.Timestamp) ?? new Date().toISOString();
 
   if (f.Author) {
@@ -77,8 +79,8 @@ function parseGoEmbed(body: string, line?: number, varName?: string): DiscordEmb
     if (sub) {
       const af = parseGoStructFields(sub);
       embed.author = {
-        name: af.Name ? unquoteString(af.Name) ?? '' : '',
-        icon_url: af.IconURL ? unquoteString(af.IconURL) : undefined,
+        name: resolveDynamicText(af.Name, constants, GO_OPTS) ?? '',
+        icon_url: resolveDynamicText(af.IconURL, constants, GO_OPTS),
       };
     }
   }
@@ -88,8 +90,8 @@ function parseGoEmbed(body: string, line?: number, varName?: string): DiscordEmb
     if (sub) {
       const ff = parseGoStructFields(sub);
       embed.footer = {
-        text: ff.Text ? unquoteString(ff.Text) ?? '' : '',
-        icon_url: ff.IconURL ? unquoteString(ff.IconURL) : undefined,
+        text: resolveDynamicText(ff.Text, constants, GO_OPTS) ?? '',
+        icon_url: resolveDynamicText(ff.IconURL, constants, GO_OPTS),
       };
     }
   }
@@ -98,7 +100,7 @@ function parseGoEmbed(body: string, line?: number, varName?: string): DiscordEmb
     const sub = extractStructBody(f.Image);
     if (sub) {
       const imf = parseGoStructFields(sub);
-      const url = imf.URL ? unquoteString(imf.URL) : undefined;
+      const url = resolveDynamicText(imf.URL, constants, GO_OPTS);
       if (url) embed.image = { url };
     }
   }
@@ -107,7 +109,7 @@ function parseGoEmbed(body: string, line?: number, varName?: string): DiscordEmb
     const sub = extractStructBody(f.Thumbnail);
     if (sub) {
       const tf = parseGoStructFields(sub);
-      const url = tf.URL ? unquoteString(tf.URL) : undefined;
+      const url = resolveDynamicText(tf.URL, constants, GO_OPTS);
       if (url) embed.thumbnail = { url };
     }
   }
@@ -121,8 +123,8 @@ function parseGoEmbed(body: string, line?: number, varName?: string): DiscordEmb
         if (!itemBody) continue;
         const ff = parseGoStructFields(itemBody);
         parsedFields.push({
-          name: ff.Name ? unquoteString(ff.Name) ?? '' : '',
-          value: ff.Value ? unquoteString(ff.Value) ?? '' : '',
+          name: resolveDynamicText(ff.Name, constants, GO_OPTS) ?? '',
+          value: resolveDynamicText(ff.Value, constants, GO_OPTS) ?? '',
           inline: ff.Inline?.trim() === 'true',
         });
       }
@@ -133,7 +135,7 @@ function parseGoEmbed(body: string, line?: number, varName?: string): DiscordEmb
   return embed;
 }
 
-function parseGoComponent(expr: string, line?: number): DiscordComponent | null {
+function parseGoComponent(expr: string, constants: Map<string, PrimitiveConst>): DiscordComponent | null {
   const s = expr.trim();
   const body = extractStructBody(s);
   if (!body) return null;
@@ -145,12 +147,12 @@ function parseGoComponent(expr: string, line?: number): DiscordComponent | null 
       const sliceBody = extractStructBody(f.Components);
       if (sliceBody) {
         for (const item of splitTopLevel(sliceBody, ',', GO_OPTS)) {
-          const child = parseGoComponent(item);
+          const child = parseGoComponent(item, constants);
           if (child) children.push(child);
         }
       }
     }
-    return { type: 1, components: children, line };
+    return { type: 1, components: children };
   }
 
   if (/Button\s*\{/.test(s)) {
@@ -165,18 +167,17 @@ function parseGoComponent(expr: string, line?: number): DiscordComponent | null 
       const eb = extractStructBody(f.Emoji);
       if (eb) {
         const ef = parseGoStructFields(eb);
-        emoji = ef.Name ? unquoteString(ef.Name) : undefined;
+        emoji = resolveDynamicText(ef.Name, constants, GO_OPTS);
       }
     }
     return {
       type: 2,
       style,
-      label: f.Label ? unquoteString(f.Label) : undefined,
-      custom_id: f.CustomID ? unquoteString(f.CustomID) : undefined,
-      url: f.URL ? unquoteString(f.URL) : undefined,
+      label: resolveDynamicText(f.Label, constants, GO_OPTS),
+      custom_id: resolveDynamicText(f.CustomID, constants, GO_OPTS),
+      url: resolveDynamicText(f.URL, constants, GO_OPTS),
       disabled: f.Disabled?.trim() === 'true',
       emoji,
-      line,
     };
   }
 
@@ -184,13 +185,23 @@ function parseGoComponent(expr: string, line?: number): DiscordComponent | null 
 }
 
 export function parseGoDocument(text: string): ParsedPreview {
-  const embedDecls: GoEmbedDecl[] = [];
-  const drafts: DraftMessageBlock[] = [];
+  const constants = collectGoConstants(text);
+  const embedDecls: Array<{ varName: string; pos: number; line: number; embed: DiscordEmbed; used: boolean }> = [];
+  const messages: DiscordMessageBlock[] = [];
   const consumedRanges: Array<[number, number]> = [];
+  let seq = 1;
 
   const isConsumed = (idx: number) => consumedRanges.some(([s, e]) => idx >= s && idx <= e);
 
-  // 1. Coleta variáveis embed := &discordgo.MessageEmbed{...}
+  const findNearestEmbed = (name: string, pos: number) => {
+    let best: (typeof embedDecls)[number] | undefined;
+    for (const d of embedDecls) {
+      if (d.varName === name && d.pos < pos && (!best || d.pos > best.pos)) best = d;
+    }
+    return best;
+  };
+
+  // 1. Variáveis de embed
   const varEmbedRegex = /\b([a-zA-Z_]\w*)\s*:?=\s*&?(?:discordgo\.)?MessageEmbed\s*\{/g;
   let match: RegExpExecArray | null;
 
@@ -199,19 +210,16 @@ export function parseGoDocument(text: string): ParsedPreview {
     const closeIdx = findMatchingDelimiter(text, openIdx, '{', '}', GO_OPTS);
     if (closeIdx === -1) continue;
     consumedRanges.push([match.index, closeIdx]);
-    const line = offsetToLine(text, match.index);
-    const endLine = offsetToLine(text, closeIdx);
     embedDecls.push({
       varName: match[1],
-      startOffset: match.index,
-      line,
-      endLine,
-      embed: parseGoEmbed(text.slice(openIdx + 1, closeIdx), line, match[1]),
+      pos: match.index,
+      line: getLineNumber(text, match.index),
+      embed: parseGoEmbed(text.slice(openIdx + 1, closeIdx), constants),
       used: false,
     });
   }
 
-  // 2. Coleta discordgo.MessageSend{...}
+  // 2. MessageSend{...}
   const msgSendRegex = /&?(?:discordgo\.)?MessageSend\s*\{/g;
   while ((match = msgSendRegex.exec(text)) !== null) {
     const openIdx = match.index + match[0].length - 1;
@@ -219,21 +227,20 @@ export function parseGoDocument(text: string): ParsedPreview {
     if (closeIdx === -1) continue;
     consumedRanges.push([match.index, closeIdx]);
 
-    const line = offsetToLine(text, match.index);
-    const endLine = offsetToLine(text, closeIdx);
+    const line = getLineNumber(text, match.index);
     const f = parseGoStructFields(text.slice(openIdx + 1, closeIdx));
-    const content = f.Content ? unquoteString(f.Content) : undefined;
+    const content = resolveDynamicText(f.Content, constants, GO_OPTS);
     const msgEmbeds: DiscordEmbed[] = [];
     const msgComponents: DiscordComponent[] = [];
 
     if (f.Embed) {
-      const ref = findNearestGoEmbed(embedDecls, f.Embed.trim(), match.index);
+      const ref = findNearestEmbed(f.Embed.trim(), match.index);
       if (ref) {
         ref.used = true;
         msgEmbeds.push(ref.embed);
       } else {
         const sub = extractStructBody(f.Embed);
-        if (sub) msgEmbeds.push(parseGoEmbed(sub, line));
+        if (sub) msgEmbeds.push(parseGoEmbed(sub, constants));
       }
     }
 
@@ -241,13 +248,13 @@ export function parseGoDocument(text: string): ParsedPreview {
       const sliceBody = extractStructBody(f.Embeds);
       if (sliceBody) {
         for (const item of splitTopLevel(sliceBody, ',', GO_OPTS)) {
-          const ref = findNearestGoEmbed(embedDecls, item.trim(), match.index);
+          const ref = findNearestEmbed(item.trim(), match.index);
           if (ref) {
             ref.used = true;
             msgEmbeds.push(ref.embed);
           } else {
             const sub = extractStructBody(item);
-            if (sub) msgEmbeds.push(parseGoEmbed(sub, line));
+            if (sub) msgEmbeds.push(parseGoEmbed(sub, constants));
           }
         }
       }
@@ -257,26 +264,24 @@ export function parseGoDocument(text: string): ParsedPreview {
       const sliceBody = extractStructBody(f.Components);
       if (sliceBody) {
         for (const item of splitTopLevel(sliceBody, ',', GO_OPTS)) {
-          const comp = parseGoComponent(item, line);
+          const comp = parseGoComponent(item, constants);
           if (comp) msgComponents.push(comp);
         }
       }
     }
 
     if (content || msgEmbeds.length || msgComponents.length) {
-      drafts.push({
+      const block = { content, embeds: msgEmbeds, components: msgComponents, files: [] };
+      messages.push({
+        id: `go-msg-${line}-${seq}`,
+        label: deriveBlockLabel(block, undefined, seq++),
         line,
-        endLine,
-        kind: 'message',
-        content,
-        embeds: msgEmbeds,
-        components: msgComponents,
-        files: [],
+        ...block,
       });
     }
   }
 
-  // 3. Coleta embeds e ActionsRows inline como blocos individuais
+  // 3. Embeds e ActionsRows inline
   const inlineEmbedRegex = /&?(?:discordgo\.)?MessageEmbed\s*\{/g;
   while ((match = inlineEmbedRegex.exec(text)) !== null) {
     if (isConsumed(match.index)) continue;
@@ -284,15 +289,14 @@ export function parseGoDocument(text: string): ParsedPreview {
     const closeIdx = findMatchingDelimiter(text, openIdx, '{', '}', GO_OPTS);
     if (closeIdx === -1) continue;
     consumedRanges.push([match.index, closeIdx]);
-    const line = offsetToLine(text, match.index);
-    const endLine = offsetToLine(text, closeIdx);
-    drafts.push({
+
+    const line = getLineNumber(text, match.index);
+    const block = { embeds: [parseGoEmbed(text.slice(openIdx + 1, closeIdx), constants)], components: [], files: [] };
+    messages.push({
+      id: `go-embed-${line}-${seq}`,
+      label: deriveBlockLabel(block, undefined, seq++),
       line,
-      endLine,
-      kind: 'embed',
-      embeds: [parseGoEmbed(text.slice(openIdx + 1, closeIdx), line)],
-      components: [],
-      files: [],
+      ...block,
     });
   }
 
@@ -303,33 +307,30 @@ export function parseGoDocument(text: string): ParsedPreview {
     const closeIdx = findMatchingDelimiter(text, openIdx, '{', '}', GO_OPTS);
     if (closeIdx === -1) continue;
     consumedRanges.push([match.index, closeIdx]);
-    const line = offsetToLine(text, match.index);
-    const endLine = offsetToLine(text, closeIdx);
-    const comp = parseGoComponent(text.slice(match.index, closeIdx + 1), line);
+
+    const comp = parseGoComponent(text.slice(match.index, closeIdx + 1), constants);
     if (comp) {
-      drafts.push({
+      const line = getLineNumber(text, match.index);
+      const block = { embeds: [], components: [comp], files: [] };
+      messages.push({
+        id: `go-row-${line}-${seq}`,
+        label: deriveBlockLabel(block, undefined, seq++),
         line,
-        endLine,
-        kind: 'component',
-        embeds: [],
-        components: [comp],
-        files: [],
+        ...block,
       });
     }
   }
 
-  for (const decl of embedDecls) {
-    if (decl.used) continue;
-    drafts.push({
-      line: decl.line,
-      endLine: decl.endLine,
-      kind: 'embed',
-      varName: decl.varName,
-      embeds: [decl.embed],
-      components: [],
-      files: [],
+  for (const entry of embedDecls) {
+    if (entry.used) continue;
+    const block = { embeds: [entry.embed], components: [], files: [] };
+    messages.push({
+      id: `go-var-${entry.line}-${seq}`,
+      label: deriveBlockLabel(block, entry.varName, seq++),
+      line: entry.line,
+      ...block,
     });
   }
 
-  return finalizePreview(drafts);
+  return finalizePreview(messages);
 }

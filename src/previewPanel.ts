@@ -1,17 +1,18 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+// src/previewPanel.ts
 import * as vscode from 'vscode';
 import * as crypto from 'crypto';
-import { PreviewWorkspacePayload } from './types';
+import { PreviewWorkspacePayload, VariableMap } from './types';
 
 export type WebviewActionMessage =
   | { type: 'selectFile'; uri: string }
   | { type: 'openFile'; uri: string }
+  | { type: 'revealLine'; uri: string; line: number }
+  | { type: 'focusMessage'; messageId: string | null }
   | { type: 'removeFile'; uri: string }
   | { type: 'addFiles' }
-  | { type: 'focusBlock'; uri: string; blockId: string | null }
-  | { type: 'revealLine'; uri: string; line: number };
+  | { type: 'updateVariables'; variables: VariableMap }
+  | { type: 'savePreset' }
+  | { type: 'loadPreset' };
 
 export class PreviewPanel {
   public static currentPanel: PreviewPanel | undefined;
@@ -86,9 +87,9 @@ export class PreviewPanel {
     :root {
       --bg-chat: #2c2d32;
       --bg-header: #2c2d32;
-      --bg-tabs: #26272c;
+      --bg-tabs: #24252a;
+      --bg-panel: #202126;
       --bg-card: #33353b;
-      --bg-block-bar: #26272c;
       --bg-input: #36383f;
       --bg-code: #232428;
       --bg-msg-hover: rgba(4, 4, 5, 0.08);
@@ -103,6 +104,9 @@ export class PreviewPanel {
       --text-muted: #949ba4;
       --text-bot: #43b581;
       --text-link: #00a8fc;
+      --accent-purple: #8b5cf6;
+      --accent-purple-soft: rgba(139, 92, 246, 0.2);
+      --accent-purple-border: rgba(139, 92, 246, 0.45);
       --mention-bg: rgba(88, 101, 242, 0.3);
       --mention-text: #c9cdfb;
       --accent-default: #5865f2;
@@ -121,8 +125,8 @@ export class PreviewPanel {
       --bg-chat: #ffffff;
       --bg-header: #ffffff;
       --bg-tabs: #f2f3f5;
+      --bg-panel: #f7f8fa;
       --bg-card: #f2f3f5;
-      --bg-block-bar: #f2f3f5;
       --bg-input: #ebedef;
       --bg-code: #e3e5e8;
       --bg-msg-hover: rgba(6, 6, 7, 0.03);
@@ -137,6 +141,9 @@ export class PreviewPanel {
       --text-muted: #5c5e66;
       --text-bot: #1a824a;
       --text-link: #006ce7;
+      --accent-purple: #7c3aed;
+      --accent-purple-soft: rgba(124, 58, 237, 0.12);
+      --accent-purple-border: rgba(124, 58, 237, 0.35);
       --mention-bg: rgba(88, 101, 242, 0.16);
       --mention-text: #4752c4;
       --btn-secondary: #6d6f78;
@@ -202,24 +209,49 @@ export class PreviewPanel {
     }
 
     .icon-btn {
-      width: 30px;
+      position: relative;
+      min-width: 30px;
       height: 30px;
-      padding: 0;
+      padding: 0 7px;
       border-radius: 6px;
       border: 1px solid transparent;
       background: transparent;
       color: var(--text-muted);
-      font-size: 15px;
+      font-size: 13px;
       font-weight: 700;
       display: inline-flex;
       align-items: center;
       justify-content: center;
+      gap: 5px;
       cursor: pointer;
       transition: background-color 0.12s ease, color 0.12s ease, border-color 0.12s ease;
     }
 
-    .icon-btn:hover { background: rgba(128, 132, 142, 0.16); color: var(--text-strong); }
-    .icon-btn.active { background: rgba(240, 178, 50, 0.18); border-color: rgba(240, 178, 50, 0.4); color: #f0b232; }
+    .icon-btn:hover {
+      background: rgba(128, 132, 142, 0.16);
+      color: var(--text-strong);
+    }
+
+    .icon-btn.active {
+      background: rgba(240, 178, 50, 0.18);
+      border-color: rgba(240, 178, 50, 0.4);
+      color: #f0b232;
+    }
+
+    .icon-btn.var-active {
+      background: var(--accent-purple-soft);
+      border-color: var(--accent-purple-border);
+      color: var(--text-strong);
+    }
+
+    .var-count-dot {
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 0 5px;
+      border-radius: 9px;
+      background: var(--accent-purple);
+      color: #ffffff;
+    }
 
     /* Multi-file Channel Tabs */
     .file-tabs {
@@ -275,7 +307,6 @@ export class PreviewPanel {
       align-items: center;
       justify-content: center;
       font-size: 13px;
-      line-height: 1;
       opacity: 0.65;
     }
 
@@ -297,59 +328,213 @@ export class PreviewPanel {
       flex-shrink: 0;
     }
 
-    .add-file-btn:hover { color: var(--text-strong); border-color: var(--text-muted); background: rgba(128, 132, 142, 0.12); }
+    .add-file-btn:hover { color: var(--text-strong); border-color: var(--text-muted); }
 
-    /* Focus Banner & Search Subbar */
-    .subbar {
+    /* Variable Simulator Drawer */
+    .var-drawer {
       flex-shrink: 0;
+      background: var(--bg-panel);
+      border-bottom: 1px solid var(--border-header);
+      padding: 12px 14px;
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+      max-height: 44vh;
+      overflow-y: auto;
+    }
+
+    .var-drawer.open { display: flex; }
+
+    .var-drawer-head {
       display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .var-drawer-title {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--text-strong);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .var-drawer-sub {
+      font-size: 11.5px;
+      font-weight: 500;
+      color: var(--text-muted);
+    }
+
+    .var-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .mini-btn {
+      height: 26px;
+      padding: 0 9px;
+      border-radius: 5px;
+      border: 1px solid var(--border-card);
+      background: var(--bg-card);
+      color: var(--text-normal);
+      font-family: inherit;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .mini-btn:hover { border-color: var(--text-muted); color: var(--text-strong); }
+
+    .mini-btn.primary {
+      background: var(--accent-purple);
+      border-color: var(--accent-purple);
+      color: #ffffff;
+    }
+
+    .mini-btn.primary:hover { filter: brightness(1.08); }
+
+    .var-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+      gap: 8px;
+    }
+
+    .var-field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      background: var(--bg-tabs);
+      border: 1px solid var(--border-header);
+      border-radius: 6px;
+      padding: 7px 8px;
+    }
+
+    .var-field-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .var-key {
+      font-family: Consolas, "Cascadia Code", monospace;
+      font-size: 11.5px;
+      color: var(--mention-text);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .var-del {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 13px;
+      cursor: pointer;
+      padding: 0 3px;
+      line-height: 1;
+    }
+
+    .var-del:hover { color: #ff7b7f; }
+
+    .var-input {
+      width: 100%;
+      height: 28px;
+      padding: 0 8px;
+      border-radius: 5px;
+      border: 1px solid var(--border-input);
+      background: var(--bg-input);
+      color: var(--text-strong);
+      font-family: inherit;
+      font-size: 12.5px;
+      outline: none;
+    }
+
+    .var-input:focus { border-color: var(--accent-purple); }
+
+    .var-add-row {
+      display: flex;
+      gap: 6px;
+      padding-top: 4px;
+      border-top: 1px solid var(--border-header);
+    }
+
+    .var-add-row .var-input { flex: 1; }
+
+    .var-empty {
+      font-size: 12px;
+      color: var(--text-muted);
+      padding: 4px 0;
+    }
+
+    /* Clickable placeholder pill inside Discord messages */
+    .var-pill {
+      display: inline-block;
+      padding: 0 5px;
+      border-radius: 4px;
+      background: var(--accent-purple-soft);
+      border: 1px dashed var(--accent-purple-border);
+      color: var(--text-strong);
+      font-family: Consolas, "Cascadia Code", monospace;
+      font-size: 12px;
+      cursor: pointer;
+      vertical-align: baseline;
+    }
+
+    .var-pill:hover {
+      background: var(--accent-purple);
+      border-style: solid;
+      color: #ffffff;
+    }
+
+    /* Focus & Filter Sub-bar */
+    .sub-bar {
+      flex-shrink: 0;
+      display: none;
       align-items: center;
       justify-content: space-between;
       gap: 10px;
       padding: 8px 14px;
       background: var(--bg-tabs);
       border-bottom: 1px solid var(--border-header);
-      font-size: 12.5px;
     }
 
-    .subbar.hidden { display: none; }
+    .sub-bar.visible { display: flex; }
 
-    .subbar.focus-mode {
-      background: rgba(88, 101, 242, 0.14);
-      border-bottom-color: rgba(88, 101, 242, 0.35);
-    }
-
-    .subbar-left {
+    .focus-info {
       display: flex;
       align-items: center;
       gap: 8px;
+      font-size: 12.5px;
+      color: var(--text-normal);
       min-width: 0;
-      flex: 1;
     }
 
-    .focus-pill {
+    .focus-tag {
       padding: 2px 7px;
       border-radius: 4px;
-      background: #5865f2;
-      color: #fff;
-      font-size: 10.5px;
+      background: var(--accent-purple-soft);
+      border: 1px solid var(--accent-purple-border);
+      font-size: 11px;
       font-weight: 700;
-      letter-spacing: 0.02em;
-      text-transform: uppercase;
+      color: var(--text-strong);
       flex-shrink: 0;
     }
 
     .focus-title {
-      color: var(--text-strong);
-      font-weight: 600;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
+      font-weight: 600;
     }
 
     .filter-input {
-      flex: 1;
-      min-width: 140px;
+      width: 100%;
       height: 28px;
       padding: 0 10px;
       border-radius: 6px;
@@ -361,70 +546,59 @@ export class PreviewPanel {
       outline: none;
     }
 
-    .filter-input:focus { border-color: #5865f2; }
-    .filter-input::placeholder { color: var(--text-muted); }
-
-    .filter-count {
-      color: var(--text-muted);
-      font-size: 12px;
-      white-space: nowrap;
-      flex-shrink: 0;
-    }
-
-    .mini-btn {
-      height: 26px;
-      padding: 0 9px;
-      border-radius: 5px;
-      border: 1px solid var(--border-card);
-      background: var(--bg-card);
-      color: var(--text-normal);
-      font-family: inherit;
-      font-size: 12px;
-      font-weight: 500;
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      cursor: pointer;
-      white-space: nowrap;
-      flex-shrink: 0;
-    }
-
-    .mini-btn:hover { background: var(--btn-secondary-hover); color: #fff; border-color: var(--text-muted); }
-    .mini-btn.primary { background: #5865f2; border-color: transparent; color: #fff; }
-    .mini-btn.primary:hover { background: #4752c4; }
+    .filter-input:focus { border-color: var(--accent-purple); }
 
     /* Validation Notices */
-    .issues { display: flex; flex-direction: column; gap: 6px; padding: 0 16px; }
-    .issues:not(:empty) { padding-top: 10px; }
-
-    .issue { padding: 8px 12px; border-radius: 6px; font-size: 12.5px; font-weight: 500; }
-    .issue.error { background: rgba(218, 55, 60, 0.15); border: 1px solid rgba(218, 55, 60, 0.35); border-left: 3px solid #da373c; }
-    .issue.warning { background: rgba(240, 178, 50, 0.14); border: 1px solid rgba(240, 178, 50, 0.3); border-left: 3px solid #f0b232; }
-
-    /* Chat Scroll Area */
-    .chat-scroll { flex: 1; overflow-y: auto; padding: 14px 0 24px; }
-
-    /* Separated Block Container */
-    .preview-block {
-      margin: 0 14px 16px;
-      border: 1px solid var(--border-header);
-      border-radius: 10px;
-      background: var(--bg-chat);
-      overflow: hidden;
+    .issues {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding: 0 16px;
     }
 
-    .preview-block.isolated {
-      border-color: rgba(88, 101, 242, 0.45);
+    .issues:not(:empty) { padding-top: 10px; }
+
+    .issue {
+      padding: 8px 12px;
+      border-radius: 6px;
+      font-size: 12.5px;
+      font-weight: 500;
+    }
+
+    .issue.error {
+      background: rgba(218, 55, 60, 0.15);
+      border: 1px solid rgba(218, 55, 60, 0.35);
+      border-left: 3px solid #da373c;
+    }
+
+    .issue.warning {
+      background: rgba(240, 178, 50, 0.14);
+      border: 1px solid rgba(240, 178, 50, 0.3);
+      border-left: 3px solid #f0b232;
+    }
+
+    /* Chat Scroll Area */
+    .chat-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px 0 24px;
+    }
+
+    /* Block Card Separator Header */
+    .block-card {
+      margin: 0 0 12px;
     }
 
     .block-meta {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
-      padding: 7px 12px;
-      background: var(--bg-block-bar);
-      border-bottom: 1px solid var(--border-header);
+      gap: 8px;
+      padding: 6px 16px;
+      margin: 6px 14px 4px;
+      border-radius: 6px;
+      background: var(--bg-tabs);
+      border: 1px solid var(--border-header);
       font-size: 12px;
       user-select: none;
     }
@@ -432,76 +606,53 @@ export class PreviewPanel {
     .block-meta-left {
       display: flex;
       align-items: center;
-      gap: 7px;
+      gap: 8px;
       min-width: 0;
     }
 
     .block-index {
-      padding: 1px 6px;
-      border-radius: 4px;
-      background: rgba(88, 101, 242, 0.2);
-      color: var(--mention-text);
       font-weight: 700;
-      font-size: 11px;
-      flex-shrink: 0;
+      color: var(--text-muted);
+      font-family: Consolas, monospace;
     }
 
     .block-label {
-      color: var(--text-strong);
       font-weight: 600;
+      color: var(--text-strong);
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
     }
 
-    .block-meta-actions {
+    .block-meta-right {
       display: flex;
       align-items: center;
       gap: 6px;
       flex-shrink: 0;
     }
 
-    .loc-chip {
-      height: 22px;
-      padding: 0 7px;
+    .line-badge {
+      padding: 2px 7px;
       border-radius: 4px;
       border: 1px solid var(--border-card);
-      background: var(--bg-code);
-      color: var(--text-link);
-      font-family: Consolas, "Cascadia Code", monospace;
-      font-size: 11.5px;
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      cursor: pointer;
-    }
-
-    .loc-chip:hover { border-color: var(--text-link); text-decoration: underline; }
-
-    .focus-chip {
-      height: 22px;
-      padding: 0 8px;
-      border-radius: 4px;
-      border: 1px solid var(--border-card);
-      background: transparent;
+      background: var(--bg-card);
       color: var(--text-muted);
-      font-family: inherit;
-      font-size: 11.5px;
-      font-weight: 600;
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
+      font-family: Consolas, monospace;
+      font-size: 11px;
       cursor: pointer;
     }
 
-    .focus-chip:hover { background: #5865f2; border-color: #5865f2; color: #fff; }
+    .line-badge:hover {
+      color: var(--text-strong);
+      border-color: var(--accent-purple);
+    }
 
     /* File Divider (All-Files Mode) */
     .file-divider {
       display: flex;
       align-items: center;
       gap: 10px;
-      margin: 14px 16px 10px;
+      margin: 14px 16px 8px;
       color: var(--text-muted);
       font-size: 11.5px;
       font-weight: 600;
@@ -509,7 +660,12 @@ export class PreviewPanel {
     }
 
     .file-divider::before,
-    .file-divider::after { content: ''; flex: 1; height: 1px; background: var(--border-header); }
+    .file-divider::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: var(--border-header);
+    }
 
     .file-divider-link {
       cursor: pointer;
@@ -524,8 +680,8 @@ export class PreviewPanel {
     /* Message Row */
     .message {
       position: relative;
-      padding: 12px 18px 14px 68px;
-      min-height: 54px;
+      padding: 4px 20px 8px 72px;
+      min-height: 48px;
       transition: background-color 0.08s ease;
     }
 
@@ -545,28 +701,32 @@ export class PreviewPanel {
 
     .avatar {
       position: absolute;
-      left: 14px;
-      top: 12px;
+      left: 16px;
+      top: 4px;
       width: 40px;
       height: 40px;
       border-radius: 50%;
-      background: radial-gradient(circle at 30% 30%, #4e5d94, #1e2129);
-      border: 1px solid rgba(255, 255, 255, 0.08);
+      background: #1e2129;
+      border: 1px solid rgba(255, 255, 255, 0.1);
       display: flex;
       align-items: center;
       justify-content: center;
-      color: #6ce5ff;
       user-select: none;
     }
 
-    .msg-header { display: flex; align-items: center; gap: 6px; line-height: 1.375; margin-bottom: 4px; }
-    .username { font-size: 15px; font-weight: 500; color: var(--text-bot); cursor: pointer; }
-    .username:hover { text-decoration: underline; }
+    .msg-header {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      line-height: 1.375;
+      margin-bottom: 4px;
+    }
+
+    .username { font-size: 15px; font-weight: 500; color: var(--text-bot); }
 
     .app-badge {
       display: inline-flex;
       align-items: center;
-      gap: 2px;
       height: 15px;
       padding: 0 4.5px;
       border-radius: 4px;
@@ -574,13 +734,25 @@ export class PreviewPanel {
       color: #ffffff;
       font-size: 10px;
       font-weight: 600;
-      letter-spacing: 0.02em;
       text-transform: uppercase;
     }
 
-    .timestamp { font-size: 12px; font-weight: 400; color: var(--text-muted); margin-left: 2px; }
-    .msg-content { margin-bottom: 6px; font-size: 15px; line-height: 1.4; color: var(--text-normal); word-break: break-word; }
-    .msg-stack { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+    .timestamp { font-size: 12px; color: var(--text-muted); margin-left: 2px; }
+
+    .msg-content {
+      margin-bottom: 6px;
+      font-size: 15px;
+      line-height: 1.4;
+      color: var(--text-normal);
+      word-break: break-word;
+    }
+
+    .msg-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      align-items: flex-start;
+    }
 
     /* Embed */
     .embed {
@@ -600,25 +772,61 @@ export class PreviewPanel {
     .embed-body-row { display: flex; gap: 16px; align-items: flex-start; }
     .embed-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
     .embed-thumb { width: 76px; height: 76px; border-radius: 6px; object-fit: cover; flex-shrink: 0; }
-    .embed-author { display: flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 600; color: var(--text-strong); }
+
+    .embed-author {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--text-strong);
+    }
+
     .embed-author img { width: 20px; height: 20px; border-radius: 50%; object-fit: cover; }
     .embed-title { font-size: 16px; font-weight: 700; color: var(--text-strong); line-height: 1.3; }
     .embed-title a { color: var(--text-link); text-decoration: none; }
     .embed-title a:hover { text-decoration: underline; }
     .embed-desc { font-size: 14px; line-height: 1.42; color: var(--text-normal); word-break: break-word; }
 
-    .embed-fields { display: grid; grid-template-columns: repeat(12, 1fr); gap: 10px 12px; margin-top: 2px; }
+    .embed-fields {
+      display: grid;
+      grid-template-columns: repeat(12, 1fr);
+      gap: 10px 12px;
+      margin-top: 2px;
+    }
+
     .field { grid-column: span 12; }
     .field.inline { grid-column: span 4; }
     .field-name { font-size: 13.5px; font-weight: 700; color: var(--text-strong); margin-bottom: 2px; }
     .field-value { font-size: 13.5px; line-height: 1.4; }
     .embed-img { max-width: 100%; max-height: 300px; border-radius: 6px; margin-top: 4px; object-fit: contain; }
-    .embed-footer { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+
+    .embed-footer {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
     .embed-footer img { width: 18px; height: 18px; border-radius: 50%; object-fit: cover; }
 
-    /* File Attachments */
+    /* Attachments */
     .attachment-list { display: flex; flex-wrap: wrap; gap: 8px; }
-    .attachment-card { display: inline-flex; align-items: center; gap: 10px; min-width: 240px; max-width: 420px; padding: 10px 14px; border-radius: 8px; background: var(--bg-card); border: 1px solid var(--border-card); }
+
+    .attachment-card {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 240px;
+      max-width: 420px;
+      padding: 10px 14px;
+      border-radius: 8px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-card);
+    }
+
     .attachment-icon { color: #5865f2; flex-shrink: 0; }
     .attachment-info { display: flex; flex-direction: column; min-width: 0; }
     .attachment-name { font-size: 13.5px; font-weight: 600; color: var(--text-link); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -626,29 +834,75 @@ export class PreviewPanel {
     .attachment-img { max-width: 380px; max-height: 260px; border-radius: 8px; border: 1px solid var(--border-card); object-fit: cover; }
 
     /* Components V2 */
-    .v2-container { width: fit-content; min-width: 300px; max-width: 560px; background: var(--bg-card); border: 1px solid var(--border-card); border-left: 4px solid var(--accent-default); border-radius: 8px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
-    .v2-text { font-size: 14px; line-height: 1.42; word-break: break-word; }
+    .v2-container {
+      width: fit-content;
+      min-width: 300px;
+      max-width: 560px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-card);
+      border-left: 4px solid var(--accent-default);
+      border-radius: 8px;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
 
+    .v2-text { font-size: 14px; line-height: 1.42; word-break: break-word; }
     .md-h1 { font-size: 20px; font-weight: 700; color: var(--text-strong); margin: 2px 0 4px; }
     .md-h2 { font-size: 17px; font-weight: 700; color: var(--text-strong); margin: 2px 0 4px; }
     .md-h3 { font-size: 15px; font-weight: 700; color: var(--text-strong); margin: 2px 0 2px; }
     .md-subtext { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
     .md-line { min-height: 1.35em; }
     .md-list-item { padding-left: 16px; text-indent: -12px; }
-    .md-code { background: var(--bg-code); border: 1px solid var(--border-code); border-radius: 4px; padding: 1px 5px; font-family: Consolas, "Cascadia Code", monospace; font-size: 12.5px; color: var(--text-normal); }
-    .md-mention { background: var(--mention-bg); color: var(--mention-text); border-radius: 3px; padding: 0 3px; font-weight: 500; cursor: pointer; }
+
+    .md-code {
+      background: var(--bg-code);
+      border: 1px solid var(--border-code);
+      border-radius: 4px;
+      padding: 1px 5px;
+      font-family: Consolas, "Cascadia Code", monospace;
+      font-size: 12.5px;
+      color: var(--text-normal);
+    }
+
+    .md-mention {
+      background: var(--mention-bg);
+      color: var(--mention-text);
+      border-radius: 3px;
+      padding: 0 3px;
+      font-weight: 500;
+    }
+
     .md-link { color: var(--text-link); text-decoration: none; }
     .md-link:hover { text-decoration: underline; }
 
     .v2-sep { width: 100%; border: none; border-top: 1px solid var(--border-card); margin: 2px 0; }
     .v2-sep.large { margin: 8px 0; }
     .v2-sep.invisible { border-top-color: transparent; }
+
     .v2-section { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 16px; }
     .v2-section-content { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 
-    /* ActionRow & Buttons */
     .action-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 2px; }
-    .dc-btn { height: 36px; padding: 0 16px; border-radius: 8px; border: 1px solid transparent; font-family: inherit; font-size: 14px; font-weight: 500; color: #ffffff; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 7px; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08); }
+
+    .dc-btn {
+      height: 36px;
+      padding: 0 16px;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 500;
+      color: #ffffff;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      transition: background-color 0.12s ease;
+    }
+
     .dc-btn.style-1 { background: var(--btn-primary); }
     .dc-btn.style-1:hover:not(:disabled) { background: var(--btn-primary-hover); }
     .dc-btn.style-2, .dc-btn.style-5 { background: var(--btn-secondary); border-color: var(--btn-secondary-border); }
@@ -660,15 +914,35 @@ export class PreviewPanel {
     .dc-btn:disabled { opacity: 0.45; cursor: not-allowed; }
     .link-icon { opacity: 0.85; margin-left: 2px; }
 
-    /* Empty State */
-    .empty { margin: 20px 16px; padding: 26px 20px; text-align: center; color: var(--text-muted); background: var(--bg-card); border: 1px dashed var(--border-card); border-radius: 8px; font-size: 13.5px; }
+    .empty {
+      margin: 20px 16px;
+      padding: 24px 18px;
+      text-align: center;
+      color: var(--text-muted);
+      background: var(--bg-card);
+      border: 1px dashed var(--border-card);
+      border-radius: 8px;
+      font-size: 13.5px;
+    }
 
-    /* Mock Discord Input Bar */
     .input-wrap { flex-shrink: 0; padding: 0 16px 16px; background: var(--bg-chat); }
-    .input-box { height: 42px; border-radius: 8px; background: var(--bg-input); border: 1px solid var(--border-input); padding: 0 14px; display: flex; align-items: center; justify-content: space-between; color: var(--text-muted); font-size: 14px; user-select: none; }
+
+    .input-box {
+      height: 44px;
+      border-radius: 8px;
+      background: var(--bg-input);
+      border: 1px solid var(--border-input);
+      padding: 0 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      color: var(--text-muted);
+      font-size: 14px;
+      user-select: none;
+    }
+
     .input-left { display: flex; align-items: center; gap: 12px; min-width: 0; }
     .input-placeholder { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: 0.75; }
-    .input-icons { display: flex; align-items: center; gap: 12px; opacity: 0.75; }
   </style>
 </head>
 <body>
@@ -680,6 +954,10 @@ export class PreviewPanel {
       <span class="channel-name" id="channelName">preview-ui</span>
     </div>
     <div class="channel-actions">
+      <button class="icon-btn" id="varToggle" title="Simulador de Variáveis e Placeholders">
+        <span>{x}</span>
+        <span class="var-count-dot" id="varCountDot" style="display:none">0</span>
+      </button>
       <button class="icon-btn" id="mentionToggle" title="Alternar destaque de menção" aria-label="Alternar destaque de menção">@</button>
       <button class="icon-btn" id="themeToggle" title="Mudar para modo claro" aria-label="Alternar modo claro e escuro"></button>
     </div>
@@ -687,12 +965,32 @@ export class PreviewPanel {
 
   <nav class="file-tabs" id="fileTabs" aria-label="Arquivos monitorados"></nav>
 
-  <div class="subbar hidden" id="subbar"></div>
+  <section class="var-drawer" id="varDrawer" aria-label="Simulador de Variáveis">
+    <div class="var-drawer-head">
+      <div class="var-drawer-title">
+        <span>Simulador de Variáveis</span>
+        <span class="var-drawer-sub" id="varDrawerSub">0 detectadas</span>
+      </div>
+      <div class="var-actions">
+        <button class="mini-btn primary" id="autoFillBtn" title="Preenche todas as variáveis detectadas com exemplos realistas">Preencher exemplos</button>
+        <button class="mini-btn" id="clearVarsBtn" title="Limpa todos os valores simulados">Limpar</button>
+        <button class="mini-btn" id="loadPresetBtn" style="display:none" title="Carrega .discord-preview.json do workspace">Carregar .json</button>
+        <button class="mini-btn" id="savePresetBtn" title="Salva os valores atuais em .discord-preview.json">Salvar .json</button>
+      </div>
+    </div>
+    <div class="var-grid" id="varGrid"></div>
+    <div class="var-add-row">
+      <input class="var-input" id="newVarKey" type="text" placeholder="Nova variável (ex.: user.name)" />
+      <input class="var-input" id="newVarVal" type="text" placeholder="Valor simulado (ex.: Kallum)" />
+      <button class="mini-btn" id="addCustomVarBtn">Adicionar</button>
+    </div>
+  </section>
 
+  <div class="sub-bar" id="subBar"></div>
   <div class="issues" id="issues"></div>
 
   <main class="chat-scroll" id="stage">
-    <div class="empty">Abra um arquivo suportado com Embeds ou Components V2 para visualizar aqui.</div>
+    <div class="empty">Abra um arquivo suportado (.ts, .js, .py, .go, .cs, .java, .json) para visualizar aqui.</div>
   </main>
 
   <footer class="input-wrap">
@@ -703,11 +1001,6 @@ export class PreviewPanel {
         </svg>
         <span class="input-placeholder" id="inputPlaceholder">Conversar em #preview-ui</span>
       </div>
-      <div class="input-icons">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
-          <path d="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm3.5-9c.83 0 1.5-.67 1.5-1.5S16.33 8 15.5 8 14 8.67 14 9.5s.67 1.5 1.5 1.5zm-7 0c.83 0 1.5-.67 1.5-1.5S9.33 8 8.5 8 7 8.67 7 9.5 7.67 11 8.5 11zm3.5 6.5c2.33 0 4.31-1.46 5.11-3.5H6.89c.8 2.04 2.78 3.5 5.11 3.5z"/>
-        </svg>
-      </div>
     </div>
   </footer>
 
@@ -717,11 +1010,23 @@ export class PreviewPanel {
     const stageEl = document.getElementById('stage');
     const issuesEl = document.getElementById('issues');
     const fileTabsEl = document.getElementById('fileTabs');
-    const subbarEl = document.getElementById('subbar');
+    const subBarEl = document.getElementById('subBar');
     const channelNameEl = document.getElementById('channelName');
     const inputPlaceholderEl = document.getElementById('inputPlaceholder');
     const mentionBtn = document.getElementById('mentionToggle');
     const themeBtn = document.getElementById('themeToggle');
+    const varToggleBtn = document.getElementById('varToggle');
+    const varCountDotEl = document.getElementById('varCountDot');
+    const varDrawerEl = document.getElementById('varDrawer');
+    const varDrawerSubEl = document.getElementById('varDrawerSub');
+    const varGridEl = document.getElementById('varGrid');
+    const autoFillBtn = document.getElementById('autoFillBtn');
+    const clearVarsBtn = document.getElementById('clearVarsBtn');
+    const savePresetBtn = document.getElementById('savePresetBtn');
+    const loadPresetBtn = document.getElementById('loadPresetBtn');
+    const newVarKeyEl = document.getElementById('newVarKey');
+    const newVarValEl = document.getElementById('newVarVal');
+    const addCustomVarBtn = document.getElementById('addCustomVarBtn');
 
     const SUN_SVG =
       '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
@@ -748,16 +1053,19 @@ export class PreviewPanel {
       '</svg>';
 
     let isMentionHighlighted = false;
-    let viewMode = 'single'; // 'single' | 'all'
+    let isVarDrawerOpen = false;
+    let viewMode = 'single';
     let filterQuery = '';
-    let workspaceState = { activeUri: null, focusedBlockId: null, files: [] };
+    let lastVarSignature = '';
+    let syncTimer = null;
+    let localVariables = {};
+    let workspaceState = { activeUri: null, focusedMessageId: null, variables: {}, hasPresetFile: false, files: [] };
 
     function updateThemeButton() {
       const isDark = document.documentElement.dataset.theme === 'dark';
       themeBtn.innerHTML = isDark ? SUN_SVG : MOON_SVG;
       themeBtn.title = isDark ? 'Mudar para modo claro' : 'Mudar para modo escuro';
     }
-
     updateThemeButton();
 
     themeBtn.addEventListener('click', () => {
@@ -774,12 +1082,26 @@ export class PreviewPanel {
       });
     });
 
+    varToggleBtn.addEventListener('click', () => {
+      isVarDrawerOpen = !isVarDrawerOpen;
+      varDrawerEl.classList.toggle('open', isVarDrawerOpen);
+      updateVarToggleStyle();
+    });
+
     function escapeHtml(str) {
       return String(str ?? '')
         .replace(/&/g, '&amp;')
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;');
+    }
+
+    function decodeEntities(str) {
+      return String(str ?? '')
+        .replace(/&quot;/g, '"')
+        .replace(/&lt;/g, '<')
+        .replace(/&gt;/g, '>')
+        .replace(/&amp;/g, '&');
     }
 
     function toChannelSlug(fileName) {
@@ -795,13 +1117,201 @@ export class PreviewPanel {
       return pad(d.getDate()) + '/' + pad(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
     }
 
+    function smartMockValue(key) {
+      const k = String(key || '').toLowerCase();
+      if (k.includes('mention')) return '@Kallum';
+      if (k.includes('avatar') || k.includes('icon') || k.includes('thumb') || k.includes('image') || k.includes('img')) {
+        return 'https://cdn.discordapp.com/embed/avatars/0.png';
+      }
+      if (k.includes('url') || k.includes('link') || k.includes('href')) {
+        return 'https://discord.com/channels/123456789/987654321/111222333';
+      }
+      if (k.includes('cor') || k.includes('color') || k.includes('colour')) return '#5865f2';
+      if (k.includes('nota') || k.includes('star') || k.includes('estrel') || k.includes('rating') || k.includes('⭐')) {
+        return '⭐⭐⭐⭐⭐ (5/5)';
+      }
+      if (/(user|usuario|author|member|guild|channel|server|role)\\.id/.test(k)) return '847291038472910384';
+      if (k.includes('ticket') || k.includes('pedido') || k.includes('t_id') || k.includes('item_id') || k.endsWith('_id') || k === 'id') {
+        return '1042';
+      }
+      if (k.includes('alert') || k.includes('warn') || k.includes('count') || k.includes('qtd') || k.includes('max')) {
+        return '2';
+      }
+      if (k.includes('data') || k.includes('date') || k.includes('hora') || k.includes('time') || k.includes('_em') || k.includes('atualizado') || k.includes('fechado')) {
+        return formatNow();
+      }
+      if (k.includes('price') || k.includes('preco') || k.includes('valor') || k.includes('total')) return 'R$ 49,90';
+      if (k.includes('status') || k.includes('estado')) return '🟢 Ativo';
+      if (k.includes('motivo') || k.includes('reason') || k.includes('context')) return 'Atendimento concluído com sucesso';
+      if (k.includes('topico') || k.includes('topic') || k.includes('titulo') || k.includes('title') || k.includes('assunto')) {
+        return 'Configuração do Servidor';
+      }
+      if (k.includes('key') || k.includes('chave') || k.includes('code') || k.includes('codigo')) return 'PRO-2026-9999';
+      if (k.includes('staff') || k.includes('admin') || k.includes('mod') || k.includes('autor') || k.includes('author') || k.includes('user') || k.includes('usuario') || k.includes('nome') || k.includes('name') || k.includes('tag')) {
+        return 'Kallum';
+      }
+      return 'Exemplo';
+    }
+
+    function pushVariablesToHost(immediate) {
+      clearTimeout(syncTimer);
+      const send = () => {
+        vscode.postMessage({ type: 'updateVariables', variables: { ...localVariables } });
+      };
+      if (immediate) send();
+      else syncTimer = setTimeout(send, 120);
+    }
+
+    function getTargetFiles() {
+      const files = workspaceState.files || [];
+      if (!files.length) return [];
+      if (viewMode === 'all') return files;
+      return [files.find((f) => f.uri === workspaceState.activeUri) || files[0]];
+    }
+
+    function getVisiblePlaceholderKeys() {
+      const detected = new Set();
+      for (const file of getTargetFiles()) {
+        for (const p of file.preview.placeholders || []) detected.add(p);
+      }
+      const custom = Object.keys(localVariables).filter((k) => !detected.has(k) && localVariables[k] !== undefined);
+      return {
+        detected: Array.from(detected),
+        all: [...Array.from(detected), ...custom],
+      };
+    }
+
+    function updateVarToggleStyle() {
+      const { detected, all } = getVisiblePlaceholderKeys();
+      const filledCount = all.filter((k) => localVariables[k] && localVariables[k].trim() !== '').length;
+      const badgeVal = filledCount > 0 ? filledCount + '/' + all.length : String(detected.length);
+      if (all.length > 0) {
+        varCountDotEl.style.display = 'inline-block';
+        varCountDotEl.textContent = badgeVal;
+      } else {
+        varCountDotEl.style.display = 'none';
+      }
+      varToggleBtn.classList.toggle('var-active', isVarDrawerOpen || filledCount > 0);
+      varDrawerSubEl.textContent = detected.length + ' detectada(s) • ' + filledCount + ' preenchida(s)';
+      loadPresetBtn.style.display = workspaceState.hasPresetFile ? 'inline-block' : 'none';
+    }
+
+    function renderVarDrawer(force) {
+      const { detected, all } = getVisiblePlaceholderKeys();
+      updateVarToggleStyle();
+
+      const signature = all.join('||');
+      if (!force && signature === lastVarSignature) {
+        // Sincroniza valores sem destruir o foco do input ativo
+        varGridEl.querySelectorAll('.var-input').forEach((inp) => {
+          if (document.activeElement === inp) return;
+          const k = inp.dataset.varKey;
+          if (k !== undefined) inp.value = localVariables[k] || '';
+        });
+        return;
+      }
+
+      lastVarSignature = signature;
+      if (!all.length) {
+        varGridEl.innerHTML = '<div class="var-empty">Nenhum placeholder detectado neste arquivo. Você pode adicionar variáveis personalizadas abaixo.</div>';
+        return;
+      }
+
+      const detectedSet = new Set(detected);
+      varGridEl.innerHTML = all.map((key) => {
+        const isCustom = !detectedSet.has(key);
+        const val = localVariables[key] || '';
+        return (
+          '<div class="var-field">' +
+            '<div class="var-field-top">' +
+              '<span class="var-key" title="{' + escapeHtml(key) + '}">{' + escapeHtml(key) + '}</span>' +
+              (isCustom ? '<button class="var-del" data-del-var="' + escapeHtml(key) + '" title="Remover variável">×</button>' : '') +
+            '</div>' +
+            '<input class="var-input" type="text" data-var-key="' + escapeHtml(key) + '" value="' + escapeHtml(val) + '" placeholder="' + escapeHtml(smartMockValue(key)) + '" />' +
+          '</div>'
+        );
+      }).join('');
+    }
+
+    varGridEl.addEventListener('input', (event) => {
+      const input = event.target.closest('.var-input');
+      if (!input) return;
+      const key = decodeEntities(input.dataset.varKey || '');
+      if (!key) return;
+      if (input.value === '') delete localVariables[key];
+      else localVariables[key] = input.value;
+      updateVarToggleStyle();
+      pushVariablesToHost(false);
+    });
+
+    varGridEl.addEventListener('click', (event) => {
+      const del = event.target.closest('[data-del-var]');
+      if (!del) return;
+      const key = decodeEntities(del.dataset.delVar || '');
+      delete localVariables[key];
+      renderVarDrawer(true);
+      pushVariablesToHost(true);
+    });
+
+    autoFillBtn.addEventListener('click', () => {
+      const { all } = getVisiblePlaceholderKeys();
+      for (const key of all) {
+        if (!localVariables[key]) {
+          localVariables[key] = smartMockValue(key);
+        }
+      }
+      renderVarDrawer(true);
+      pushVariablesToHost(true);
+    });
+
+    clearVarsBtn.addEventListener('click', () => {
+      localVariables = {};
+      renderVarDrawer(true);
+      pushVariablesToHost(true);
+    });
+
+    savePresetBtn.addEventListener('click', () => {
+      vscode.postMessage({ type: 'savePreset' });
+    });
+
+    loadPresetBtn.addEventListener('click', () => {
+      vscode.postMessage({ type: 'loadPreset' });
+    });
+
+    function addCustomVariable() {
+      const rawKey = newVarKeyEl.value.trim().replace(/^\\{|\\}$/g, '');
+      const val = newVarValEl.value;
+      if (!rawKey) return;
+      localVariables[rawKey] = val || smartMockValue(rawKey);
+      newVarKeyEl.value = '';
+      newVarValEl.value = '';
+      renderVarDrawer(true);
+      pushVariablesToHost(true);
+    }
+
+    addCustomVarBtn.addEventListener('click', addCustomVariable);
+    newVarValEl.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') addCustomVariable();
+    });
+
+    function openSimulatorForVar(varKey) {
+      isVarDrawerOpen = true;
+      varDrawerEl.classList.add('open');
+      renderVarDrawer(true);
+      const inputs = Array.from(varGridEl.querySelectorAll('.var-input'));
+      const target = inputs.find((i) => decodeEntities(i.dataset.varKey || '') === varKey);
+      if (target) {
+        target.focus();
+        target.select();
+      } else {
+        newVarKeyEl.value = varKey;
+        newVarValEl.focus();
+      }
+    }
+
     function formatColor(color) {
-      if (typeof color === 'number') {
-        return '#' + color.toString(16).padStart(6, '0');
-      }
-      if (typeof color === 'string' && color.startsWith('#')) {
-        return color;
-      }
+      if (typeof color === 'number') return '#' + color.toString(16).padStart(6, '0');
+      if (typeof color === 'string' && /^#[0-9a-fA-F]{6}$/.test(color)) return color;
       return '#5865f2';
     }
 
@@ -811,7 +1321,8 @@ export class PreviewPanel {
         .replace(/\`([^\`]+)\`/g, '<code class="md-code">$1</code>')
         .replace(/\\*\\*(.+?)\\*\\*/g, '<strong>$1</strong>')
         .replace(/\\*([^*]+)\\*/g, '<em>$1</em>')
-        .replace(/(^|\\s)(@[a-zA-Z0-9_.-]+)/g, '$1<span class="md-mention">$2</span>');
+        .replace(/(^|\\s)(@[a-zA-Z0-9_.-]+)/g, '$1<span class="md-mention">$2</span>')
+        .replace(/\\{([^{}\\n]{1,80})\\}/g, '<span class="var-pill" data-action="editVar" data-var="$1" title="Clique para preencher esta variável">{$1}</span>');
     }
 
     function renderMarkdown(raw) {
@@ -829,7 +1340,7 @@ export class PreviewPanel {
     }
 
     function renderAttachment(file) {
-      const isImage = file.url && /\\.(png|jpe?g|gif|webp)(\\?.*)?$/i.test(file.url);
+      const isImage = file.url && /^https?:\\/\\//i.test(file.url) && /\\.(png|jpe?g|gif|webp)(\\?.*)?$/i.test(file.url);
       if (isImage) {
         return '<img class="attachment-img" src="' + escapeHtml(file.url) + '" alt="' + escapeHtml(file.name) + '" />';
       }
@@ -838,7 +1349,7 @@ export class PreviewPanel {
         '<div class="attachment-card">' +
           FILE_SVG +
           '<div class="attachment-info">' +
-            '<span class="attachment-name">' + escapeHtml(file.name) + '</span>' +
+            '<span class="attachment-name">' + formatInlineMarkdown(escapeHtml(file.name)) + '</span>' +
             '<span class="attachment-meta">' + escapeHtml(meta) + '</span>' +
           '</div>' +
         '</div>'
@@ -850,15 +1361,18 @@ export class PreviewPanel {
 
       const author = embed.author?.name
         ? '<div class="embed-author">' +
-            (embed.author.icon_url ? '<img src="' + escapeHtml(embed.author.icon_url) + '" alt="" />' : '') +
-            '<span>' + escapeHtml(embed.author.name) + '</span>' +
+            (embed.author.icon_url && /^https?:\\/\\//i.test(embed.author.icon_url)
+              ? '<img src="' + escapeHtml(embed.author.icon_url) + '" alt="" />'
+              : '') +
+            '<span>' + formatInlineMarkdown(escapeHtml(embed.author.name)) + '</span>' +
           '</div>'
         : '';
 
-      const titleText = embed.title ? escapeHtml(embed.title) : '';
-      const title = titleText
+      const titleHtml = embed.title ? formatInlineMarkdown(escapeHtml(embed.title)) : '';
+      const hasValidUrl = embed.url && /^https?:\\/\\//i.test(embed.url);
+      const title = titleHtml
         ? '<div class="embed-title">' +
-            (embed.url ? '<a href="' + escapeHtml(embed.url) + '" target="_blank" rel="noreferrer">' + titleText + '</a>' : titleText) +
+            (hasValidUrl ? '<a href="' + escapeHtml(embed.url) + '" target="_blank" rel="noreferrer">' + titleHtml + '</a>' : titleHtml) +
           '</div>'
         : '';
 
@@ -873,15 +1387,22 @@ export class PreviewPanel {
           ).join('') + '</div>'
         : '';
 
-      const thumb = embed.thumbnail?.url ? '<img class="embed-thumb" src="' + escapeHtml(embed.thumbnail.url) + '" alt="" />' : '';
-      const image = embed.image?.url ? '<img class="embed-img" src="' + escapeHtml(embed.image.url) + '" alt="Embed image" />' : '';
+      const thumb = embed.thumbnail?.url && /^https?:\\/\\//i.test(embed.thumbnail.url)
+        ? '<img class="embed-thumb" src="' + escapeHtml(embed.thumbnail.url) + '" alt="" />'
+        : '';
+
+      const image = embed.image?.url && /^https?:\\/\\//i.test(embed.image.url)
+        ? '<img class="embed-img" src="' + escapeHtml(embed.image.url) + '" alt="Embed image" />'
+        : '';
 
       const footerParts = [];
-      if (embed.footer?.text) footerParts.push(escapeHtml(embed.footer.text));
+      if (embed.footer?.text) footerParts.push(formatInlineMarkdown(escapeHtml(embed.footer.text)));
       if (embed.timestamp) footerParts.push(formatNow());
       const footer = footerParts.length
         ? '<div class="embed-footer">' +
-            (embed.footer?.icon_url ? '<img src="' + escapeHtml(embed.footer.icon_url) + '" alt="" />' : '') +
+            (embed.footer?.icon_url && /^https?:\\/\\//i.test(embed.footer.icon_url)
+              ? '<img src="' + escapeHtml(embed.footer.icon_url) + '" alt="" />'
+              : '') +
             '<span>' + footerParts.join(' • ') + '</span>' +
           '</div>'
         : '';
@@ -908,7 +1429,7 @@ export class PreviewPanel {
       if (comp.type === 2) {
         const style = comp.style || 1;
         const emoji = typeof comp.emoji === 'string' ? comp.emoji : (comp.emoji?.name || '');
-        const label = escapeHtml(comp.label || '');
+        const label = formatInlineMarkdown(escapeHtml(comp.label || ''));
         const disabled = comp.disabled ? 'disabled' : '';
         const linkSvg = style === 5
           ? '<svg class="link-icon" width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M19 19H5V5h7V3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14c1.1 0 2-.9 2-2v-7h-2v7zM14 3v2h3.59l-9.83 9.83 1.41 1.41L19 6.41V10h2V3h-7z"/></svg>'
@@ -932,7 +1453,7 @@ export class PreviewPanel {
         return '<div class="v2-text">' + renderMarkdown(comp.content || '') + '</div>';
       }
 
-      if (comp.type === 11 && comp.media?.url) {
+      if (comp.type === 11 && comp.media?.url && /^https?:\\/\\//i.test(comp.media.url)) {
         return '<img class="embed-thumb" src="' + escapeHtml(comp.media.url) + '" alt="" />';
       }
 
@@ -955,11 +1476,25 @@ export class PreviewPanel {
       return '';
     }
 
-    function renderBlockCard(file, msg, displayIndex, isIsolated) {
+    function renderMessageCard(file, msg, index, showMetaHeader, showFocusButton) {
       const mentionClass = isMentionHighlighted ? ' mentioned' : '';
-      const lineText = msg.endLine && msg.endLine > msg.line
-        ? file.fileName + ':' + msg.line + '-' + msg.endLine
-        : file.fileName + ':' + msg.line;
+
+      const metaHtml = showMetaHeader
+        ? '<div class="block-meta">' +
+            '<div class="block-meta-left">' +
+              '<span class="block-index">#' + (index + 1) + '</span>' +
+              '<span class="block-label" title="' + escapeHtml(msg.label) + '">' + escapeHtml(msg.label) + '</span>' +
+            '</div>' +
+            '<div class="block-meta-right">' +
+              '<button class="line-badge" data-action="revealLine" data-uri="' + escapeHtml(file.uri) + '" data-line="' + msg.line + '" title="Ir para a linha ' + msg.line + ' no editor">' +
+                escapeHtml(file.fileName) + ':' + msg.line +
+              '</button>' +
+              (showFocusButton
+                ? '<button class="mini-btn" data-action="focus" data-id="' + escapeHtml(msg.id) + '" title="Ver apenas este bloco">Focar</button>'
+                : '') +
+            '</div>' +
+          '</div>'
+        : '';
 
       const contentHtml = msg.content ? '<div class="msg-content">' + renderMarkdown(msg.content) + '</div>' : '';
       const attachmentsHtml = (msg.files || []).length
@@ -972,24 +1507,9 @@ export class PreviewPanel {
         attachmentsHtml,
       ].filter(Boolean).join('');
 
-      const focusBtnHtml = isIsolated
-        ? ''
-        : '<button class="focus-chip" data-action="focusBlock" data-uri="' + escapeHtml(file.uri) + '" data-block-id="' + escapeHtml(msg.id) + '" title="Isolar apenas este item">Focar</button>';
-
       return (
-        '<section class="preview-block ' + (isIsolated ? 'isolated' : '') + '">' +
-          '<div class="block-meta">' +
-            '<div class="block-meta-left">' +
-              '<span class="block-index">#' + (displayIndex + 1) + '</span>' +
-              '<span class="block-label" title="' + escapeHtml(msg.label) + '">' + escapeHtml(msg.label) + '</span>' +
-            '</div>' +
-            '<div class="block-meta-actions">' +
-              '<button class="loc-chip" data-action="revealLine" data-uri="' + escapeHtml(file.uri) + '" data-line="' + msg.line + '" title="Ir para a linha ' + msg.line + ' no editor">' +
-                escapeHtml(lineText) +
-              '</button>' +
-              focusBtnHtml +
-            '</div>' +
-          '</div>' +
+        '<div class="block-card">' +
+          metaHtml +
           '<div class="message' + mentionClass + '">' +
             '<div class="avatar">' + BOT_AVATAR_SVG + '</div>' +
             '<div class="msg-header">' +
@@ -1000,36 +1520,56 @@ export class PreviewPanel {
             contentHtml +
             (stackHtml ? '<div class="msg-stack">' + stackHtml + '</div>' : '') +
           '</div>' +
-        '</section>'
+        '</div>'
       );
     }
 
-    function matchesFilter(msg, query) {
-      if (!query) return true;
-      const q = query.toLowerCase();
-      if (String(msg.line).includes(q)) return true;
-      if ((msg.label || '').toLowerCase().includes(q)) return true;
-      if ((msg.content || '').toLowerCase().includes(q)) return true;
-      for (const e of msg.embeds || []) {
-        if ((e.title || '').toLowerCase().includes(q)) return true;
-        if ((e.description || '').toLowerCase().includes(q)) return true;
+    function renderSubBar(targetFiles) {
+      const focusedId = workspaceState.focusedMessageId;
+
+      if (viewMode === 'single' && targetFiles.length === 1) {
+        const file = targetFiles[0];
+        const msgs = file.preview.messages || [];
+
+        if (focusedId) {
+          const found = msgs.find((m) => m.id === focusedId);
+          if (found) {
+            subBarEl.classList.add('visible');
+            subBarEl.innerHTML =
+              '<div class="focus-info">' +
+                '<span class="focus-tag">INDIVIDUAL</span>' +
+                '<span class="focus-title">' + escapeHtml(found.label) + '</span>' +
+              '</div>' +
+              '<div class="block-meta-right">' +
+                '<button class="line-badge" data-action="revealLine" data-uri="' + escapeHtml(file.uri) + '" data-line="' + found.line + '">Linha ' + found.line + '</button>' +
+                '<button class="mini-btn" data-action="clearFocus">Ver todos (' + msgs.length + ')</button>' +
+              '</div>';
+            return;
+          }
+        }
+
+        if (msgs.length > 1) {
+          subBarEl.classList.add('visible');
+          if (!subBarEl.querySelector('.filter-input')) {
+            subBarEl.innerHTML =
+              '<input class="filter-input" type="text" placeholder="Filtrar ' + msgs.length + ' blocos por título, variável ou linha..." value="' + escapeHtml(filterQuery) + '" />';
+          } else {
+            const inp = subBarEl.querySelector('.filter-input');
+            inp.placeholder = 'Filtrar ' + msgs.length + ' blocos por título, variável ou linha...';
+          }
+          return;
+        }
       }
-      return false;
+
+      subBarEl.classList.remove('visible');
+      subBarEl.innerHTML = '';
     }
 
     function renderWorkspace() {
       const files = workspaceState.files || [];
-      const focusedBlockId = workspaceState.focusedBlockId || null;
+      if (files.length <= 1 && viewMode === 'all') viewMode = 'single';
 
-      if (focusedBlockId) {
-        viewMode = 'single';
-      } else if (files.length <= 1 && viewMode === 'all') {
-        viewMode = 'single';
-      }
-
-      // Tabs bar
       const tabsHtml = [];
-
       if (files.length > 1) {
         tabsHtml.push(
           '<button class="file-tab ' + (viewMode === 'all' ? 'active' : '') + '" data-action="viewAll">' +
@@ -1043,150 +1583,99 @@ export class PreviewPanel {
         const isActive = viewMode === 'single' && file.uri === workspaceState.activeUri;
         const count = (file.preview.messages || []).length;
         tabsHtml.push(
-          '<div class="file-tab ' + (isActive ? 'active' : '') + '" data-action="select" data-uri="' + escapeHtml(file.uri) + '" title="' + escapeHtml(file.relativePath) + ' (duplo clique para abrir no editor)">' +
+          '<div class="file-tab ' + (isActive ? 'active' : '') + '" data-action="select" data-uri="' + escapeHtml(file.uri) + '" title="' + escapeHtml(file.relativePath) + ' (duplo clique para abrir)">' +
             '<span># ' + escapeHtml(file.fileName) + '</span>' +
             (count > 0 ? '<span class="tab-count">' + count + '</span>' : '') +
-            (files.length > 1 ? '<span class="tab-close" data-action="remove" data-uri="' + escapeHtml(file.uri) + '" title="Remover do preview">×</span>' : '') +
+            (files.length > 1 ? '<span class="tab-close" data-action="remove" data-uri="' + escapeHtml(file.uri) + '" title="Remover">×</span>' : '') +
           '</div>'
         );
       }
 
-      tabsHtml.push('<button class="add-file-btn" data-action="addFiles" title="Adicionar arquivos do workspace ao preview">+</button>');
+      tabsHtml.push('<button class="add-file-btn" data-action="addFiles" title="Adicionar arquivos do workspace">+</button>');
       fileTabsEl.innerHTML = tabsHtml.join('');
 
       if (!files.length) {
         channelNameEl.textContent = 'preview-ui';
         inputPlaceholderEl.textContent = 'Conversar em #preview-ui';
-        subbarEl.className = 'subbar hidden';
-        subbarEl.innerHTML = '';
         issuesEl.innerHTML = '';
-        stageEl.innerHTML = '<div class="empty">Nenhum arquivo monitorado. Abra um arquivo suportado ou clique em "+" acima.</div>';
+        subBarEl.classList.remove('visible');
+        renderVarDrawer(false);
+        stageEl.innerHTML = '<div class="empty">Nenhum arquivo monitorado. Abra um arquivo ou clique em "+" acima.</div>';
         return;
       }
 
-      const activeFile = files.find((f) => f.uri === workspaceState.activeUri) || files[0];
-      const targetFiles = viewMode === 'all' ? files : [activeFile];
-
-      // Verifica se está em modo individual (focado em um único bloco)
-      const focusedBlock =
-        viewMode === 'single' && focusedBlockId
-          ? (activeFile.preview.messages || []).find((m) => m.id === focusedBlockId) || null
-          : null;
+      const targetFiles = getTargetFiles();
 
       if (viewMode === 'all') {
         channelNameEl.textContent = 'todos-os-arquivos (' + files.length + ')';
         inputPlaceholderEl.textContent = 'Visualizando ' + files.length + ' arquivos simultaneamente';
       } else {
-        const slug = toChannelSlug(activeFile.fileName);
+        const slug = toChannelSlug(targetFiles[0].fileName);
         channelNameEl.textContent = slug;
-        inputPlaceholderEl.textContent = focusedBlock
-          ? 'Preview individual • ' + activeFile.fileName + ':' + focusedBlock.line
-          : 'Conversar em #' + slug;
+        inputPlaceholderEl.textContent = 'Conversar em #' + slug;
       }
 
-      // Subbar: modo foco individual OU busca rápida na lista
-      const totalBlocks = targetFiles.reduce((acc, f) => acc + (f.preview.messages || []).length, 0);
+      renderVarDrawer(false);
+      renderSubBar(targetFiles);
 
-      if (focusedBlock) {
-        subbarEl.className = 'subbar focus-mode';
-        subbarEl.innerHTML =
-          '<div class="subbar-left">' +
-            '<span class="focus-pill">Individual</span>' +
-            '<span class="focus-title" title="' + escapeHtml(focusedBlock.label) + '">' + escapeHtml(focusedBlock.label) + '</span>' +
-          '</div>' +
-          '<button class="mini-btn" data-action="revealLine" data-uri="' + escapeHtml(activeFile.uri) + '" data-line="' + focusedBlock.line + '">Linha ' + focusedBlock.line + '</button>' +
-          '<button class="mini-btn primary" data-action="clearFocus" data-uri="' + escapeHtml(activeFile.uri) + '">Ver todos (' + (activeFile.preview.messages || []).length + ')</button>';
-      } else if (totalBlocks > 1) {
-        subbarEl.className = 'subbar';
-        // Evita perder o foco do input se já existir
-        let inputEl = subbarEl.querySelector('#blockFilterInput');
-        if (!inputEl) {
-          subbarEl.innerHTML =
-            '<input id="blockFilterInput" class="filter-input" type="text" placeholder="Filtrar por título, variável ou linha..." />' +
-            '<span id="blockFilterCount" class="filter-count"></span>';
-          inputEl = subbarEl.querySelector('#blockFilterInput');
-          inputEl.value = filterQuery;
-          inputEl.addEventListener('input', (e) => {
-            filterQuery = e.target.value || '';
-            renderStageOnly();
-          });
-        }
-      } else {
-        subbarEl.className = 'subbar hidden';
-        subbarEl.innerHTML = '';
-      }
-
-      renderStageOnly();
-    }
-
-    function renderStageOnly() {
-      const files = workspaceState.files || [];
-      if (!files.length) return;
-
-      const activeFile = files.find((f) => f.uri === workspaceState.activeUri) || files[0];
-      const targetFiles = viewMode === 'all' ? files : [activeFile];
-      const focusedBlockId = viewMode === 'single' ? workspaceState.focusedBlockId : null;
-      const focusedBlock = focusedBlockId
-        ? (activeFile.preview.messages || []).find((m) => m.id === focusedBlockId) || null
-        : null;
-
-      // Issues (se focado em 1 bloco, mostra apenas os alertas dele)
       const issueRows = [];
       for (const file of targetFiles) {
         for (const issue of file.preview.issues || []) {
-          if (focusedBlock && issue.blockId && issue.blockId !== focusedBlock.id) continue;
           const prefix = viewMode === 'all' ? '[' + file.fileName + '] ' : '';
           issueRows.push('<div class="issue ' + issue.severity + '">' + escapeHtml(prefix + issue.message) + '</div>');
         }
       }
       issuesEl.innerHTML = issueRows.join('');
 
-      if (focusedBlock) {
-        const idx = (activeFile.preview.messages || []).findIndex((m) => m.id === focusedBlock.id);
-        stageEl.innerHTML = renderBlockCard(activeFile, focusedBlock, Math.max(0, idx), true);
-        return;
-      }
-
       const sections = [];
-      let matchedTotal = 0;
-      let grandTotal = 0;
+      const q = filterQuery.trim().toLowerCase();
 
       for (const file of targetFiles) {
-        const allMessages = file.preview.messages || [];
-        grandTotal += allMessages.length;
-
-        const filtered = allMessages
-          .map((msg, originalIdx) => ({ msg, originalIdx }))
-          .filter(({ msg }) => matchesFilter(msg, filterQuery));
-
-        matchedTotal += filtered.length;
+        const allMsgs = file.preview.messages || [];
 
         if (viewMode === 'all') {
           sections.push(
             '<div class="file-divider">' +
-              '<span class="file-divider-link" data-action="open" data-uri="' + escapeHtml(file.uri) + '" title="Abrir ' + escapeHtml(file.relativePath) + '">' +
-                escapeHtml(file.relativePath) + ' (' + filtered.length + ')' +
+              '<span class="file-divider-link" data-action="open" data-uri="' + escapeHtml(file.uri) + '">' +
+                escapeHtml(file.relativePath) +
               '</span>' +
             '</div>'
           );
         }
 
-        if (!allMessages.length) {
-          sections.push('<div class="empty">Nenhum Embed ou Component V2 detectado em ' + escapeHtml(file.fileName) + '.</div>');
-        } else if (!filtered.length) {
-          sections.push('<div class="empty">Nenhum item corresponde ao filtro "' + escapeHtml(filterQuery) + '".</div>');
-        } else {
-          sections.push(
-            filtered.map(({ msg, originalIdx }) => renderBlockCard(file, msg, originalIdx, false)).join('')
+        let msgs = allMsgs;
+        if (viewMode === 'single' && workspaceState.focusedMessageId) {
+          const focused = allMsgs.find((m) => m.id === workspaceState.focusedMessageId);
+          if (focused) msgs = [focused];
+        } else if (viewMode === 'single' && q) {
+          msgs = allMsgs.filter(
+            (m) =>
+              (m.label || '').toLowerCase().includes(q) ||
+              String(m.line).includes(q) ||
+              (m.content || '').toLowerCase().includes(q)
           );
         }
-      }
 
-      const countEl = subbarEl.querySelector('#blockFilterCount');
-      if (countEl) {
-        countEl.textContent = filterQuery
-          ? matchedTotal + ' de ' + grandTotal + ' itens'
-          : grandTotal + ' itens';
+        if (!msgs.length) {
+          sections.push(
+            '<div class="empty">' +
+              (q
+                ? 'Nenhum bloco encontrado para "' + escapeHtml(filterQuery) + '".'
+                : 'Nenhum Embed ou Component V2 detectado em ' + escapeHtml(file.fileName) + '.') +
+            '</div>'
+          );
+        } else {
+          const isFocused = Boolean(viewMode === 'single' && workspaceState.focusedMessageId && msgs.length === 1);
+          const showMeta = !isFocused && (allMsgs.length > 1 || viewMode === 'all');
+          sections.push(
+            msgs
+              .map((msg) => {
+                const origIndex = allMsgs.indexOf(msg);
+                return renderMessageCard(file, msg, origIndex, showMeta, viewMode === 'single');
+              })
+              .join('')
+          );
+        }
       }
 
       stageEl.innerHTML = sections.join('');
@@ -1195,33 +1684,21 @@ export class PreviewPanel {
     fileTabsEl.addEventListener('click', (event) => {
       const target = event.target.closest('[data-action]');
       if (!target) return;
-
       const action = target.dataset.action;
       const uri = target.dataset.uri;
 
       if (action === 'addFiles') {
         vscode.postMessage({ type: 'addFiles' });
-        return;
-      }
-
-      if (action === 'viewAll') {
+      } else if (action === 'viewAll') {
         viewMode = 'all';
-        workspaceState.focusedBlockId = null;
-        vscode.postMessage({ type: 'focusBlock', uri: workspaceState.activeUri || '', blockId: null });
         renderWorkspace();
-        return;
-      }
-
-      if (action === 'remove' && uri) {
+      } else if (action === 'remove' && uri) {
         event.stopPropagation();
         vscode.postMessage({ type: 'removeFile', uri });
-        return;
-      }
-
-      if (action === 'select' && uri) {
+      } else if (action === 'select' && uri) {
         viewMode = 'single';
         workspaceState.activeUri = uri;
-        workspaceState.focusedBlockId = null;
+        workspaceState.focusedMessageId = null;
         vscode.postMessage({ type: 'selectFile', uri });
         renderWorkspace();
       }
@@ -1229,44 +1706,64 @@ export class PreviewPanel {
 
     fileTabsEl.addEventListener('dblclick', (event) => {
       const target = event.target.closest('[data-action="select"]');
-      if (target?.dataset.uri) {
-        vscode.postMessage({ type: 'openFile', uri: target.dataset.uri });
+      if (target?.dataset.uri) vscode.postMessage({ type: 'openFile', uri: target.dataset.uri });
+    });
+
+    subBarEl.addEventListener('input', (event) => {
+      const inp = event.target.closest('.filter-input');
+      if (!inp) return;
+      filterQuery = inp.value;
+      renderWorkspace();
+    });
+
+    subBarEl.addEventListener('click', (event) => {
+      const target = event.target.closest('[data-action]');
+      if (!target) return;
+      if (target.dataset.action === 'clearFocus') {
+        workspaceState.focusedMessageId = null;
+        vscode.postMessage({ type: 'focusMessage', messageId: null });
+        renderWorkspace();
+      } else if (target.dataset.action === 'revealLine') {
+        vscode.postMessage({
+          type: 'revealLine',
+          uri: target.dataset.uri,
+          line: Number(target.dataset.line),
+        });
       }
     });
 
-    function handleActionClick(event) {
+    stageEl.addEventListener('click', (event) => {
       const target = event.target.closest('[data-action]');
       if (!target) return;
-
       const action = target.dataset.action;
-      const uri = target.dataset.uri;
 
-      if (action === 'open' && uri) {
-        vscode.postMessage({ type: 'openFile', uri });
-      } else if (action === 'revealLine' && uri) {
-        const line = Number(target.dataset.line || '1');
-        vscode.postMessage({ type: 'revealLine', uri, line });
-      } else if (action === 'focusBlock' && uri) {
-        const blockId = target.dataset.blockId || null;
-        viewMode = 'single';
-        workspaceState.activeUri = uri;
-        workspaceState.focusedBlockId = blockId;
-        vscode.postMessage({ type: 'focusBlock', uri, blockId });
+      if (action === 'open' && target.dataset.uri) {
+        vscode.postMessage({ type: 'openFile', uri: target.dataset.uri });
+      } else if (action === 'revealLine' && target.dataset.uri) {
+        vscode.postMessage({
+          type: 'revealLine',
+          uri: target.dataset.uri,
+          line: Number(target.dataset.line),
+        });
+      } else if (action === 'focus' && target.dataset.id) {
+        workspaceState.focusedMessageId = target.dataset.id;
+        vscode.postMessage({ type: 'focusMessage', messageId: target.dataset.id });
         renderWorkspace();
-      } else if (action === 'clearFocus') {
-        workspaceState.focusedBlockId = null;
-        vscode.postMessage({ type: 'focusBlock', uri: uri || workspaceState.activeUri || '', blockId: null });
-        renderWorkspace();
+      } else if (action === 'editVar' && target.dataset.var) {
+        openSimulatorForVar(decodeEntities(target.dataset.var));
       }
-    }
-
-    stageEl.addEventListener('click', handleActionClick);
-    subbarEl.addEventListener('click', handleActionClick);
+    });
 
     window.addEventListener('message', (event) => {
       const msg = event.data;
       if (msg.type === 'updateWorkspace') {
         workspaceState = msg.payload;
+        if (msg.payload.variables) {
+          localVariables = { ...msg.payload.variables };
+        }
+        if (workspaceState.focusedMessageId) {
+          viewMode = 'single';
+        }
         renderWorkspace();
       }
     });

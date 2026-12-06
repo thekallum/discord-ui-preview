@@ -1,6 +1,4 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+// src/types.ts
 export interface DiscordEmbedField {
   name: string;
   value: string;
@@ -18,8 +16,6 @@ export interface DiscordEmbed {
   thumbnail?: { url: string };
   image?: { url: string };
   fields?: DiscordEmbedField[];
-  line?: number;
-  label?: string;
 }
 
 export interface DiscordAttachment {
@@ -54,15 +50,12 @@ export interface DiscordComponent {
   media?: { url: string };
   // Container / ActionRow / Section children
   components?: DiscordComponent[];
-  line?: number;
 }
 
 export interface DiscordMessageBlock {
   id: string;
   label: string;
   line: number;
-  endLine?: number;
-  kind?: 'embed' | 'message' | 'component';
   content?: string;
   embeds: DiscordEmbed[];
   components: DiscordComponent[];
@@ -72,14 +65,15 @@ export interface DiscordMessageBlock {
 export interface ValidationIssue {
   severity: 'error' | 'warning';
   message: string;
-  blockId?: string;
-  line?: number;
 }
+
+export type VariableMap = Record<string, string>;
 
 export interface ParsedPreview {
   messages: DiscordMessageBlock[];
   embeds: DiscordEmbed[];
   components: DiscordComponent[];
+  placeholders: string[];
   issues: ValidationIssue[];
 }
 
@@ -93,6 +87,8 @@ export interface FilePreviewItem {
 
 export interface PreviewWorkspacePayload {
   activeUri: string | null;
-  focusedBlockId: string | null;
+  focusedMessageId: string | null;
+  variables: VariableMap;
+  hasPresetFile: boolean;
   files: FilePreviewItem[];
 }

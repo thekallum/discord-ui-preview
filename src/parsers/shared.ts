@@ -1,6 +1,4 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+// src/parsers/shared.ts
 import {
   DiscordAttachment,
   DiscordComponent,
@@ -8,6 +6,7 @@ import {
   DiscordMessageBlock,
   ParsedPreview,
   ValidationIssue,
+  VariableMap,
 } from '../types';
 
 export const COMPONENT_TYPES: Record<string, number> = {
@@ -57,6 +56,8 @@ export const DISCORD_COLORS: Record<string, number> = {
 
 export const V2_TYPES = new Set([9, 10, 11, 12, 13, 14, 17]);
 
+export type PrimitiveConst = string | number | boolean;
+
 export interface ScanOptions {
   hashComments?: boolean;
   slashComments?: boolean;
@@ -64,27 +65,37 @@ export interface ScanOptions {
   backtickRaw?: boolean;
 }
 
-export interface DraftMessageBlock {
-  line: number;
-  endLine?: number;
-  kind?: 'embed' | 'message' | 'component';
-  varName?: string;
-  label?: string;
-  content?: string;
-  embeds: DiscordEmbed[];
-  components: DiscordComponent[];
-  files: DiscordAttachment[];
-}
+const PLACEHOLDER_REGEX = /\{([^{}\n]{1,80})\}/g;
 
-export function offsetToLine(text: string, offset: number): number {
-  const safeOffset = Math.max(0, Math.min(offset, text.length));
+export function getLineNumber(text: string, index: number): number {
   let line = 1;
-  for (let i = 0; i < safeOffset; i++) {
-    if (text.charCodeAt(i) === 10) {
-      line++;
-    }
+  const limit = Math.min(Math.max(0, index), text.length);
+  for (let i = 0; i < limit; i++) {
+    if (text[i] === '\n') line++;
   }
   return line;
+}
+
+export function deriveBlockLabel(
+  block: Pick<DiscordMessageBlock, 'content' | 'embeds' | 'components' | 'files'>,
+  varName?: string,
+  index = 1
+): string {
+  const firstEmbedTitle = block.embeds.find((e) => e.title?.trim())?.title?.trim();
+  if (firstEmbedTitle) {
+    return firstEmbedTitle.length > 42 ? `${firstEmbedTitle.slice(0, 42)}…` : firstEmbedTitle;
+  }
+  const firstText = block.components.find((c) => c.type === 10 && c.content?.trim())?.content?.trim();
+  if (firstText) {
+    const firstLine = firstText.split('\n')[0].replace(/^#+\s*/, '').trim();
+    if (firstLine) return firstLine.length > 42 ? `${firstLine.slice(0, 42)}…` : firstLine;
+  }
+  if (varName) return varName;
+  if (block.components.some((c) => c.type === 17)) return `Container #${index}`;
+  if (block.embeds.length) return `Embed #${index}`;
+  if (block.components.length) return `Component #${index}`;
+  if (block.files.length) return block.files[0].name;
+  return `Mensagem #${index}`;
 }
 
 export function findMatchingDelimiter(
@@ -151,9 +162,7 @@ export function findMatchingDelimiter(
       depth++;
     } else if (ch === closeChar) {
       depth--;
-      if (depth === 0) {
-        return i;
-      }
+      if (depth === 0) return i;
     }
     i++;
   }
@@ -283,13 +292,73 @@ function unescapeText(value: string): string {
     .replace(/\\\\/g, '\\');
 }
 
-export function parseColorValue(raw: string): number | string | undefined {
+export function interpolateKnownConstants(
+  text: string,
+  constants: Map<string, PrimitiveConst>
+): string {
+  if (!constants.size || !text.includes('{')) return text;
+  return text.replace(PLACEHOLDER_REGEX, (full, rawKey: string) => {
+    const key = rawKey.trim();
+    if (constants.has(key)) {
+      return String(constants.get(key));
+    }
+    return full;
+  });
+}
+
+export function resolveDynamicText(
+  raw: string | undefined,
+  constants: Map<string, PrimitiveConst> = new Map(),
+  opts: ScanOptions = { slashComments: true, hashComments: true, tripleQuotes: true, backtickRaw: true }
+): string | undefined {
+  if (!raw) return undefined;
+  const s = raw.trim();
+  if (!s || s === 'None' || s === 'null' || s === 'nil' || s === 'undefined') {
+    return undefined;
+  }
+
+  if (s.includes('+')) {
+    const pieces = splitTopLevel(s, '+', opts);
+    if (pieces.length > 1) {
+      const resolved = pieces.map((p) => resolveDynamicText(p, constants, opts) ?? `{${p.trim()}}`);
+      return resolved.join('');
+    }
+  }
+
+  const literal = unquoteString(s);
+  if (literal !== undefined) {
+    return interpolateKnownConstants(literal, constants);
+  }
+
+  if (constants.has(s)) {
+    return String(constants.get(s));
+  }
+
+  // Expressão dinâmica (ex.: staff.mention, motivo or "Nenhum", etc.)
+  const compact = s.replace(/\s+/g, ' ');
+  return compact.startsWith('{') && compact.endsWith('}') ? compact : `{${compact}}`;
+}
+
+export function parseColorValue(
+  raw: string,
+  constants: Map<string, PrimitiveConst> = new Map()
+): number | string | undefined {
   const s = raw.trim();
   if (!s) return undefined;
+
+  if (constants.has(s)) {
+    const c = constants.get(s);
+    if (typeof c === 'number') return c;
+    if (typeof c === 'string') return parseColorValue(c);
+  }
 
   const str = unquoteString(s);
   if (str && /^#[0-9a-fA-F]{6}$/.test(str)) {
     return str;
+  }
+
+  if (/^#[0-9a-fA-F]{6}$/.test(s)) {
+    return s;
   }
 
   const hexMatch = s.match(/0[xX]([0-9a-fA-F_]{1,8})/);
@@ -320,6 +389,11 @@ export function parseColorValue(raw: string): number | string | undefined {
     if (key in DISCORD_COLORS) {
       return DISCORD_COLORS[key];
     }
+  }
+
+  // Se for uma variável de cor desconhecida, expõe como placeholder simulável
+  if (/^[a-zA-Z_][\w.[\]'"]*$/.test(s)) {
+    return `{${s}}`;
   }
 
   return undefined;
@@ -363,9 +437,6 @@ export function stripJsonComments(text: string): string {
     if (ch === '/' && next === '*') {
       const end = text.indexOf('*/', i + 2);
       if (end === -1) break;
-      // Preserva quebras de linha dentro do comentário para manter os números de linha intactos
-      const commentBody = text.slice(i, end + 2);
-      out += commentBody.replace(/[^\n]/g, ' ');
       i = end + 2;
       continue;
     }
@@ -377,93 +448,174 @@ export function stripJsonComments(text: string): string {
   return out.replace(/,\s*([}\]])/g, '$1');
 }
 
-function cleanSnippet(raw: string | undefined, maxLen = 46): string | undefined {
-  if (!raw) return undefined;
-  const firstLine = raw
-    .split('\n')
-    .map((l) => l.replace(/^#+\s*|-#\s*|\*\*|\*|`/g, '').trim())
-    .find(Boolean);
-  if (!firstLine) return undefined;
-  return firstLine.length > maxLen ? `${firstLine.slice(0, maxLen - 1)}…` : firstLine;
+export function extractPlaceholdersFromText(text: string | undefined, target: Set<string>): void {
+  if (!text || !text.includes('{')) return;
+  let match: RegExpExecArray | null;
+  const regex = new RegExp(PLACEHOLDER_REGEX.source, 'g');
+  while ((match = regex.exec(text)) !== null) {
+    const key = match[1].trim();
+    if (key) target.add(key);
+  }
 }
 
-function extractFirstTextDisplay(components: DiscordComponent[]): string | undefined {
-  for (const c of components) {
-    if (c.type === 10 && c.content) return c.content;
-    if (c.components) {
-      const nested = extractFirstTextDisplay(c.components);
-      if (nested) return nested;
+function collectPlaceholdersFromComponent(comp: DiscordComponent, target: Set<string>): void {
+  extractPlaceholdersFromText(comp.label, target);
+  extractPlaceholdersFromText(comp.content, target);
+  extractPlaceholdersFromText(comp.url, target);
+  extractPlaceholdersFromText(comp.media?.url, target);
+  extractPlaceholdersFromText(comp.file?.url, target);
+  if (typeof comp.accent_color === 'string') {
+    extractPlaceholdersFromText(comp.accent_color, target);
+  }
+  if (typeof comp.emoji === 'string') {
+    extractPlaceholdersFromText(comp.emoji, target);
+  }
+  if (comp.components) {
+    for (const child of comp.components) collectPlaceholdersFromComponent(child, target);
+  }
+  if (comp.accessory) {
+    collectPlaceholdersFromComponent(comp.accessory, target);
+  }
+}
+
+export function extractPlaceholdersFromMessages(messages: DiscordMessageBlock[]): string[] {
+  const found = new Set<string>();
+
+  for (const msg of messages) {
+    extractPlaceholdersFromText(msg.content, found);
+
+    for (const embed of msg.embeds) {
+      extractPlaceholdersFromText(embed.title, found);
+      extractPlaceholdersFromText(embed.description, found);
+      extractPlaceholdersFromText(embed.url, found);
+      if (typeof embed.color === 'string') extractPlaceholdersFromText(embed.color, found);
+      extractPlaceholdersFromText(embed.author?.name, found);
+      extractPlaceholdersFromText(embed.author?.icon_url, found);
+      extractPlaceholdersFromText(embed.footer?.text, found);
+      extractPlaceholdersFromText(embed.footer?.icon_url, found);
+      extractPlaceholdersFromText(embed.thumbnail?.url, found);
+      extractPlaceholdersFromText(embed.image?.url, found);
+      if (embed.fields) {
+        for (const f of embed.fields) {
+          extractPlaceholdersFromText(f.name, found);
+          extractPlaceholdersFromText(f.value, found);
+        }
+      }
+    }
+
+    for (const comp of msg.components) {
+      collectPlaceholdersFromComponent(comp, found);
+    }
+
+    for (const file of msg.files) {
+      extractPlaceholdersFromText(file.name, found);
+      extractPlaceholdersFromText(file.url, found);
     }
   }
-  return undefined;
+
+  return Array.from(found);
 }
 
-export function buildBlockLabel(draft: DraftMessageBlock, index: number): string {
-  if (draft.label) return draft.label;
-
-  const embedTitle = cleanSnippet(draft.embeds[0]?.title);
-  if (embedTitle) {
-    return draft.varName ? `${draft.varName} — ${embedTitle}` : embedTitle;
-  }
-
-  const embedAuthor = cleanSnippet(draft.embeds[0]?.author?.name);
-  if (embedAuthor) {
-    return draft.varName ? `${draft.varName} — ${embedAuthor}` : embedAuthor;
-  }
-
-  const embedDesc = cleanSnippet(draft.embeds[0]?.description);
-  if (embedDesc) {
-    return draft.varName ? `${draft.varName} — ${embedDesc}` : embedDesc;
-  }
-
-  const v2Text = cleanSnippet(extractFirstTextDisplay(draft.components));
-  if (v2Text) {
-    return draft.varName ? `${draft.varName} — ${v2Text}` : v2Text;
-  }
-
-  const contentText = cleanSnippet(draft.content);
-  if (contentText) {
-    return contentText;
-  }
-
-  if (draft.varName) {
-    return draft.varName;
-  }
-
-  if (draft.embeds.length > 0) return `Embed #${index + 1}`;
-  if (draft.components.length > 0) return `Component #${index + 1}`;
-  return `Mensagem #${index + 1}`;
-}
-
-export function finalizePreview(drafts: DraftMessageBlock[]): ParsedPreview {
-  const sorted = [...drafts].sort((a, b) => (a.line || 1) - (b.line || 1));
-
-  const messages: DiscordMessageBlock[] = sorted.map((draft, idx) => {
-    const kind =
-      draft.kind ??
-      (draft.embeds.length > 0 && draft.components.length === 0 && !draft.content
-        ? 'embed'
-        : draft.components.length > 0 && draft.embeds.length === 0 && !draft.content
-          ? 'component'
-          : 'message');
-
-    return {
-      id: `block-${idx}`,
-      label: buildBlockLabel(draft, idx),
-      line: draft.line || 1,
-      endLine: draft.endLine,
-      kind,
-      content: draft.content,
-      embeds: draft.embeds,
-      components: draft.components,
-      files: draft.files,
-    };
+export function replacePlaceholders(text: string | undefined, variables: VariableMap): string | undefined {
+  if (text === undefined || !text.includes('{')) return text;
+  return text.replace(PLACEHOLDER_REGEX, (full, rawKey: string) => {
+    const key = rawKey.trim();
+    const val = variables[key];
+    return val !== undefined && val !== '' ? val : full;
   });
+}
 
-  const embeds = messages.flatMap((m) => m.embeds);
-  const components = messages.flatMap((m) => m.components);
-  const issues = validateMessages(messages);
-  return { messages, embeds, components, issues };
+function replaceColorPlaceholder(
+  color: number | string | undefined,
+  variables: VariableMap
+): number | string | undefined {
+  if (typeof color !== 'string' || !color.includes('{')) return color;
+  const replaced = replacePlaceholders(color, variables);
+  if (!replaced || replaced.includes('{')) return color;
+  return parseColorValue(replaced) ?? replaced;
+}
+
+function applyVariablesToComponent(comp: DiscordComponent, variables: VariableMap): DiscordComponent {
+  return {
+    ...comp,
+    label: replacePlaceholders(comp.label, variables),
+    content: replacePlaceholders(comp.content, variables),
+    url: replacePlaceholders(comp.url, variables),
+    accent_color: replaceColorPlaceholder(comp.accent_color, variables),
+    emoji: typeof comp.emoji === 'string' ? replacePlaceholders(comp.emoji, variables) : comp.emoji,
+    media: comp.media ? { url: replacePlaceholders(comp.media.url, variables) ?? comp.media.url } : undefined,
+    file: comp.file ? { url: replacePlaceholders(comp.file.url, variables) ?? comp.file.url } : undefined,
+    components: comp.components?.map((c) => applyVariablesToComponent(c, variables)),
+    accessory: comp.accessory ? applyVariablesToComponent(comp.accessory, variables) : undefined,
+  };
+}
+
+function applyVariablesToEmbed(embed: DiscordEmbed, variables: VariableMap): DiscordEmbed {
+  return {
+    ...embed,
+    title: replacePlaceholders(embed.title, variables),
+    description: replacePlaceholders(embed.description, variables),
+    url: replacePlaceholders(embed.url, variables),
+    color: replaceColorPlaceholder(embed.color, variables),
+    author: embed.author
+      ? {
+          name: replacePlaceholders(embed.author.name, variables) ?? '',
+          icon_url: replacePlaceholders(embed.author.icon_url, variables),
+        }
+      : undefined,
+    footer: embed.footer
+      ? {
+          text: replacePlaceholders(embed.footer.text, variables) ?? '',
+          icon_url: replacePlaceholders(embed.footer.icon_url, variables),
+        }
+      : undefined,
+    thumbnail: embed.thumbnail
+      ? { url: replacePlaceholders(embed.thumbnail.url, variables) ?? embed.thumbnail.url }
+      : undefined,
+    image: embed.image
+      ? { url: replacePlaceholders(embed.image.url, variables) ?? embed.image.url }
+      : undefined,
+    fields: embed.fields?.map((f) => ({
+      ...f,
+      name: replacePlaceholders(f.name, variables) ?? '',
+      value: replacePlaceholders(f.value, variables) ?? '',
+    })),
+  };
+}
+
+export function applyVariablesToPreview(preview: ParsedPreview, variables: VariableMap): ParsedPreview {
+  const hasValues = Object.values(variables).some((v) => v !== '');
+  if (!hasValues) return preview;
+
+  const messages: DiscordMessageBlock[] = preview.messages.map((msg) => ({
+    ...msg,
+    label: replacePlaceholders(msg.label, variables) ?? msg.label,
+    content: replacePlaceholders(msg.content, variables),
+    embeds: msg.embeds.map((e) => applyVariablesToEmbed(e, variables)),
+    components: msg.components.map((c) => applyVariablesToComponent(c, variables)),
+    files: msg.files.map((f) => ({
+      ...f,
+      name: replacePlaceholders(f.name, variables) ?? f.name,
+      url: replacePlaceholders(f.url, variables),
+    })),
+  }));
+
+  return {
+    messages,
+    embeds: messages.flatMap((m) => m.embeds),
+    components: messages.flatMap((m) => m.components),
+    placeholders: preview.placeholders,
+    issues: validateMessages(messages),
+  };
+}
+
+export function finalizePreview(messages: DiscordMessageBlock[]): ParsedPreview {
+  const sorted = [...messages].sort((a, b) => a.line - b.line);
+  const embeds = sorted.flatMap((m) => m.embeds);
+  const components = sorted.flatMap((m) => m.components);
+  const placeholders = extractPlaceholdersFromMessages(sorted);
+  const issues = validateMessages(sorted);
+  return { messages: sorted, embeds, components, placeholders, issues };
 }
 
 export function isMessagePayload(val: unknown): val is Record<string, unknown> {
@@ -478,7 +630,12 @@ export function isMessagePayload(val: unknown): val is Record<string, unknown> {
   );
 }
 
-export function toMessageBlock(obj: Record<string, unknown>): Omit<DraftMessageBlock, 'line'> | null {
+export function toMessageBlock(
+  obj: Record<string, unknown>,
+  line = 1,
+  index = 1,
+  varName?: string
+): DiscordMessageBlock | null {
   const content = typeof obj.content === 'string' ? obj.content : undefined;
   const embeds = Array.isArray(obj.embeds) ? obj.embeds.flat().filter(isLikelyEmbed) : [];
   const components = Array.isArray(obj.components) ? obj.components.flat().filter(isLikelyComponent) : [];
@@ -489,7 +646,13 @@ export function toMessageBlock(obj: Record<string, unknown>): Omit<DraftMessageB
   const files = rawFiles.map(normalizeAttachment).filter((f): f is DiscordAttachment => f !== null);
 
   if (!content && !embeds.length && !components.length && !files.length) return null;
-  return { content, embeds, components, files };
+  const block = { content, embeds, components, files };
+  return {
+    id: `msg-${line}-${index}`,
+    label: deriveBlockLabel(block, varName, index),
+    line,
+    ...block,
+  };
 }
 
 export function normalizeAttachment(item: unknown): DiscordAttachment | null {
@@ -555,13 +718,11 @@ export function validateMessages(messages: DiscordMessageBlock[]): ValidationIss
   const issues: ValidationIssue[] = [];
 
   messages.forEach((msg, msgIdx) => {
-    const msgPrefix = messages.length > 1 ? `[Ln ${msg.line}] ` : '';
+    const msgPrefix = messages.length > 1 ? `Linha ${msg.line} (#${msgIdx + 1}) — ` : '';
 
     if (msg.embeds.length > 10) {
       issues.push({
         severity: 'error',
-        blockId: msg.id,
-        line: msg.line,
         message: `${msgPrefix}Máximo de 10 embeds por mensagem (encontrados: ${msg.embeds.length}).`,
       });
     }
@@ -570,8 +731,6 @@ export function validateMessages(messages: DiscordMessageBlock[]): ValidationIss
     if (hasV2 && msg.embeds.length > 0) {
       issues.push({
         severity: 'warning',
-        blockId: msg.id,
-        line: msg.line,
         message: `${msgPrefix}Components V2 (IS_COMPONENTS_V2) não podem ser enviados junto com embeds legados na mesma mensagem.`,
       });
     }
@@ -579,57 +738,32 @@ export function validateMessages(messages: DiscordMessageBlock[]): ValidationIss
     let messageEmbedTotal = 0;
 
     msg.embeds.forEach((embed, idx) => {
-      const prefix = msg.embeds.length > 1 ? `${msgPrefix}Embed #${idx + 1}` : `${msgPrefix}Embed`;
+      const prefix = `${msgPrefix}Embed #${idx + 1}`;
       let total = 0;
 
       if (embed.title) {
         total += embed.title.length;
         if (embed.title.length > 256) {
-          issues.push({
-            severity: 'error',
-            blockId: msg.id,
-            line: embed.line ?? msg.line,
-            message: `${prefix}: título excede 256 caracteres (${embed.title.length}).`,
-          });
+          issues.push({ severity: 'error', message: `${prefix}: título excede 256 caracteres (${embed.title.length}).` });
         }
       }
       if (embed.description) {
         total += embed.description.length;
         if (embed.description.length > 4096) {
-          issues.push({
-            severity: 'error',
-            blockId: msg.id,
-            line: embed.line ?? msg.line,
-            message: `${prefix}: descrição excede 4096 caracteres.`,
-          });
+          issues.push({ severity: 'error', message: `${prefix}: descrição excede 4096 caracteres.` });
         }
       }
       if (embed.fields) {
         if (embed.fields.length > 25) {
-          issues.push({
-            severity: 'error',
-            blockId: msg.id,
-            line: embed.line ?? msg.line,
-            message: `${prefix}: máximo de 25 fields (encontrados: ${embed.fields.length}).`,
-          });
+          issues.push({ severity: 'error', message: `${prefix}: máximo de 25 fields (encontrados: ${embed.fields.length}).` });
         }
         embed.fields.forEach((f, fIdx) => {
           total += (f.name?.length ?? 0) + (f.value?.length ?? 0);
           if ((f.name?.length ?? 0) > 256) {
-            issues.push({
-              severity: 'error',
-              blockId: msg.id,
-              line: embed.line ?? msg.line,
-              message: `${prefix}, field #${fIdx + 1}: nome excede 256 caracteres.`,
-            });
+            issues.push({ severity: 'error', message: `${prefix}, field #${fIdx + 1}: nome excede 256 caracteres.` });
           }
           if ((f.value?.length ?? 0) > 1024) {
-            issues.push({
-              severity: 'error',
-              blockId: msg.id,
-              line: embed.line ?? msg.line,
-              message: `${prefix}, field #${fIdx + 1}: valor excede 1024 caracteres.`,
-            });
+            issues.push({ severity: 'error', message: `${prefix}, field #${fIdx + 1}: valor excede 1024 caracteres.` });
           }
         });
       }
@@ -642,8 +776,6 @@ export function validateMessages(messages: DiscordMessageBlock[]): ValidationIss
     if (messageEmbedTotal > 6000) {
       issues.push({
         severity: 'error',
-        blockId: msg.id,
-        line: msg.line,
         message: `${msgPrefix}Soma total dos embeds excede 6000 caracteres (${messageEmbedTotal}).`,
       });
     }
@@ -651,28 +783,16 @@ export function validateMessages(messages: DiscordMessageBlock[]): ValidationIss
     const walkComponents = (list: DiscordComponent[]) => {
       for (const comp of list) {
         if (comp.type === 1 && (comp.components?.length ?? 0) > 5) {
-          issues.push({
-            severity: 'error',
-            blockId: msg.id,
-            line: comp.line ?? msg.line,
-            message: `${msgPrefix}ActionRow suporta no máximo 5 botões por linha.`,
-          });
+          issues.push({ severity: 'error', message: `${msgPrefix}ActionRow suporta no máximo 5 botões por linha.` });
         }
         if (comp.type === 2 && (comp.label?.length ?? 0) > 80) {
-          issues.push({
-            severity: 'error',
-            blockId: msg.id,
-            line: comp.line ?? msg.line,
-            message: `${msgPrefix}Botão "${comp.label?.slice(0, 20)}..." excede 80 caracteres.`,
-          });
+          issues.push({ severity: 'error', message: `${msgPrefix}Botão "${comp.label?.slice(0, 20)}..." excede 80 caracteres.` });
         }
         if (comp.components) walkComponents(comp.components);
         if (comp.accessory) walkComponents([comp.accessory]);
       }
     };
     walkComponents(msg.components);
-
-    void msgIdx;
   });
 
   return issues;

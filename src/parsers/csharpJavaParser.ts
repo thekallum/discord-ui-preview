@@ -1,14 +1,14 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import { DiscordComponent, DiscordEmbed, ParsedPreview } from '../types';
+// src/parsers/csharpJavaParser.ts
+import { DiscordComponent, DiscordEmbed, DiscordMessageBlock, ParsedPreview } from '../types';
 import {
   BUTTON_STYLES,
-  DraftMessageBlock,
+  deriveBlockLabel,
   finalizePreview,
   findMatchingDelimiter,
-  offsetToLine,
+  getLineNumber,
   parseColorValue,
+  PrimitiveConst,
+  resolveDynamicText,
   ScanOptions,
   splitTopLevel,
   unquoteString,
@@ -19,6 +19,22 @@ const CJ_OPTS: ScanOptions = { slashComments: true };
 interface ChainCall {
   method: string;
   args: string[];
+}
+
+function collectCJConstants(text: string): Map<string, PrimitiveConst> {
+  const constants = new Map<string, PrimitiveConst>();
+  const regex =
+    /\b(?:const\s+|final\s+|static\s+|readonly\s+)*(?:var|string|String|int|long|uint)\s+([a-zA-Z_]\w*)\s*=\s*([^;]+);/g;
+  let match: RegExpExecArray | null;
+  while ((match = regex.exec(text)) !== null) {
+    const name = match[1];
+    const raw = match[2].trim();
+    const str = unquoteString(raw);
+    if (str !== undefined) constants.set(name, str);
+    else if (/^0[xX][0-9a-fA-F_]+$/.test(raw)) constants.set(name, parseInt(raw.slice(2).replace(/_/g, ''), 16));
+    else if (/^-?\d+$/.test(raw)) constants.set(name, Number(raw));
+  }
+  return constants;
 }
 
 function readBuilderChain(text: string, startAfterCtor: number): { calls: ChainCall[]; endIdx: number } {
@@ -60,111 +76,101 @@ function parseButtonStyleArg(raw: string | undefined): number {
 }
 
 export function parseCSharpOrJavaDocument(text: string): ParsedPreview {
-  const drafts: DraftMessageBlock[] = [];
+  const constants = collectCJConstants(text);
+  const messages: DiscordMessageBlock[] = [];
+  const looseButtons: Array<{ line: number; btn: DiscordComponent }> = [];
+  let seq = 1;
 
-  // 1. new EmbedBuilder()... (C# With* e Java set*) — cada um vira um bloco individual
-  const embedCtorRegex = /(?:(\b[a-zA-Z_]\w*)\s*=\s*)?new\s+(?:[a-zA-Z_][\w.]*\.)?EmbedBuilder\s*\(\s*\)/g;
+  // 1. new EmbedBuilder()...
+  const embedCtorRegex = /new\s+(?:[a-zA-Z_][\w.]*\.)?EmbedBuilder\s*\(\s*\)/g;
   let match: RegExpExecArray | null;
 
   while ((match = embedCtorRegex.exec(text)) !== null) {
-    const varName = match[1];
-    const line = offsetToLine(text, match.index);
-    const { calls, endIdx } = readBuilderChain(text, match.index + match[0].length);
-    const endLine = offsetToLine(text, endIdx);
-    const embed: DiscordEmbed = { line, label: varName };
+    const line = getLineNumber(text, match.index);
+    const { calls } = readBuilderChain(text, match.index + match[0].length);
+    const embed: DiscordEmbed = {};
 
     for (const { method, args } of calls) {
       const m = method.toLowerCase();
       if (m === 'withtitle' || m === 'settitle') {
-        embed.title = unquoteString(parseNamedOrPos(args, 0, 'title') ?? '');
+        embed.title = resolveDynamicText(parseNamedOrPos(args, 0, 'title'), constants, CJ_OPTS);
         const urlArg = parseNamedOrPos(args, 1, 'url');
-        if (urlArg) embed.url = unquoteString(urlArg);
+        if (urlArg) embed.url = resolveDynamicText(urlArg, constants, CJ_OPTS);
       } else if (m === 'withdescription' || m === 'setdescription') {
-        embed.description = unquoteString(parseNamedOrPos(args, 0, 'description') ?? '');
+        embed.description = resolveDynamicText(parseNamedOrPos(args, 0, 'description'), constants, CJ_OPTS);
       } else if (m === 'withurl') {
-        embed.url = unquoteString(parseNamedOrPos(args, 0, 'url') ?? '');
+        embed.url = resolveDynamicText(parseNamedOrPos(args, 0, 'url'), constants, CJ_OPTS);
       } else if (m === 'withcolor' || m === 'setcolor') {
         const joined = args.length === 3 ? `Color(${args.join(',')})` : args[0] ?? '';
-        embed.color = parseColorValue(joined);
+        embed.color = parseColorValue(joined, constants);
       } else if (m === 'withcurrenttimestamp' || m === 'withtimestamp' || m === 'settimestamp') {
         embed.timestamp = new Date().toISOString();
       } else if (m === 'addfield') {
-        const name = unquoteString(parseNamedOrPos(args, 0, 'name') ?? '') ?? '';
-        const value = unquoteString(parseNamedOrPos(args, 1, 'value') ?? '') ?? '';
+        const name = resolveDynamicText(parseNamedOrPos(args, 0, 'name'), constants, CJ_OPTS) ?? '';
+        const value = resolveDynamicText(parseNamedOrPos(args, 1, 'value'), constants, CJ_OPTS) ?? '';
         const inlineRaw = parseNamedOrPos(args, 2, 'inline');
         embed.fields = [...(embed.fields ?? []), { name, value, inline: inlineRaw === 'true' }];
       } else if (m === 'withfooter' || m === 'setfooter') {
-        const footerText = unquoteString(parseNamedOrPos(args, 0, 'text') ?? '') ?? '';
-        const iconUrl = parseNamedOrPos(args, 1, 'iconUrl');
-        embed.footer = { text: footerText, icon_url: iconUrl ? unquoteString(iconUrl) : undefined };
+        const footerText = resolveDynamicText(parseNamedOrPos(args, 0, 'text'), constants, CJ_OPTS) ?? '';
+        const iconUrl = resolveDynamicText(parseNamedOrPos(args, 1, 'iconUrl'), constants, CJ_OPTS);
+        embed.footer = { text: footerText, icon_url: iconUrl };
       } else if (m === 'withauthor' || m === 'setauthor') {
-        const authorName = unquoteString(parseNamedOrPos(args, 0, 'name') ?? '') ?? '';
-        const iconUrl = parseNamedOrPos(args, 1, 'iconUrl') ?? parseNamedOrPos(args, 2, 'iconUrl');
-        embed.author = { name: authorName, icon_url: iconUrl ? unquoteString(iconUrl) : undefined };
+        const authorName = resolveDynamicText(parseNamedOrPos(args, 0, 'name'), constants, CJ_OPTS) ?? '';
+        const iconUrl = resolveDynamicText(
+          parseNamedOrPos(args, 1, 'iconUrl') ?? parseNamedOrPos(args, 2, 'iconUrl'),
+          constants,
+          CJ_OPTS
+        );
+        embed.author = { name: authorName, icon_url: iconUrl };
       } else if (m === 'withimageurl' || m === 'setimage') {
-        const url = unquoteString(parseNamedOrPos(args, 0, 'imageUrl') ?? '');
+        const url = resolveDynamicText(parseNamedOrPos(args, 0, 'imageUrl'), constants, CJ_OPTS);
         if (url) embed.image = { url };
       } else if (m === 'withthumbnailurl' || m === 'setthumbnail') {
-        const url = unquoteString(parseNamedOrPos(args, 0, 'thumbnailUrl') ?? '');
+        const url = resolveDynamicText(parseNamedOrPos(args, 0, 'thumbnailUrl'), constants, CJ_OPTS);
         if (url) embed.thumbnail = { url };
       }
     }
 
     if (embed.title || embed.description || embed.fields?.length || embed.author || embed.footer || embed.image) {
-      drafts.push({
+      const block = { embeds: [embed], components: [], files: [] };
+      messages.push({
+        id: `cj-embed-${line}-${seq}`,
+        label: deriveBlockLabel(block, undefined, seq++),
         line,
-        endLine,
-        kind: 'embed',
-        varName,
-        embeds: [embed],
-        components: [],
-        files: [],
+        ...block,
       });
     }
   }
 
-  // 2. C# new ButtonBuilder().WithLabel(...)...
-  const csBtnRegex = /(?:(\b[a-zA-Z_]\w*)\s*=\s*)?new\s+(?:[a-zA-Z_][\w.]*\.)?ButtonBuilder\s*\(\s*\)/g;
+  // 2. C# ButtonBuilder
+  const csBtnRegex = /new\s+(?:[a-zA-Z_][\w.]*\.)?ButtonBuilder\s*\(\s*\)/g;
   while ((match = csBtnRegex.exec(text)) !== null) {
-    const varName = match[1];
-    const line = offsetToLine(text, match.index);
-    const { calls, endIdx } = readBuilderChain(text, match.index + match[0].length);
-    const btn: DiscordComponent = { type: 2, style: 1, line };
+    const line = getLineNumber(text, match.index);
+    const { calls } = readBuilderChain(text, match.index + match[0].length);
+    const btn: DiscordComponent = { type: 2, style: 1 };
     for (const { method, args } of calls) {
       const m = method.toLowerCase();
-      if (m === 'withlabel') btn.label = unquoteString(args[0] ?? '');
-      if (m === 'withcustomid') btn.custom_id = unquoteString(args[0] ?? '');
+      if (m === 'withlabel') btn.label = resolveDynamicText(args[0], constants, CJ_OPTS);
+      if (m === 'withcustomid') btn.custom_id = resolveDynamicText(args[0], constants, CJ_OPTS);
       if (m === 'withurl') {
-        btn.url = unquoteString(args[0] ?? '');
+        btn.url = resolveDynamicText(args[0], constants, CJ_OPTS);
         btn.style = 5;
       }
       if (m === 'withstyle') btn.style = parseButtonStyleArg(args[0]);
       if (m === 'withdisabled') btn.disabled = args[0]?.trim() === 'true';
     }
-    if (btn.label) {
-      drafts.push({
-        line,
-        endLine: offsetToLine(text, endIdx),
-        kind: 'component',
-        varName,
-        label: varName ? `${varName} — ${btn.label}` : `Botão — ${btn.label}`,
-        embeds: [],
-        components: [{ type: 1, components: [btn], line }],
-        files: [],
-      });
-    }
+    if (btn.label) looseButtons.push({ line, btn });
   }
 
-  // 3. C# new ComponentBuilder().WithButton(...)
-  const csCompRegex = /(?:(\b[a-zA-Z_]\w*)\s*=\s*)?new\s+(?:[a-zA-Z_][\w.]*\.)?ComponentBuilder\s*\(\s*\)/g;
+  // 3. C# ComponentBuilder
+  const csCompRegex = /new\s+(?:[a-zA-Z_][\w.]*\.)?ComponentBuilder\s*\(\s*\)/g;
   while ((match = csCompRegex.exec(text)) !== null) {
-    const varName = match[1];
-    const line = offsetToLine(text, match.index);
-    const { calls, endIdx } = readBuilderChain(text, match.index + match[0].length);
+    const line = getLineNumber(text, match.index);
+    const { calls } = readBuilderChain(text, match.index + match[0].length);
     const rowBtns: DiscordComponent[] = [];
     for (const { method, args } of calls) {
       if (method.toLowerCase() !== 'withbutton') continue;
-      const label = unquoteString(parseNamedOrPos(args, 0, 'label') ?? '');
+      const label = resolveDynamicText(parseNamedOrPos(args, 0, 'label'), constants, CJ_OPTS);
       if (!label) continue;
       const styleArg = parseNamedOrPos(args, 2, 'style');
       const urlArg = parseNamedOrPos(args, 4, 'url');
@@ -173,61 +179,63 @@ export function parseCSharpOrJavaDocument(text: string): ParsedPreview {
         type: 2,
         label,
         style: urlArg ? 5 : parseButtonStyleArg(styleArg),
-        url: urlArg ? unquoteString(urlArg) : undefined,
+        url: resolveDynamicText(urlArg, constants, CJ_OPTS),
         disabled: disabledArg === 'true',
       });
     }
     if (rowBtns.length) {
       const rows: DiscordComponent[] = [];
       for (let i = 0; i < rowBtns.length; i += 5) {
-        rows.push({ type: 1, components: rowBtns.slice(i, i + 5), line });
+        rows.push({ type: 1, components: rowBtns.slice(i, i + 5) });
       }
-      drafts.push({
+      const block = { embeds: [], components: rows, files: [] };
+      messages.push({
+        id: `cj-comp-${line}-${seq}`,
+        label: `ComponentBuilder #${seq++}`,
         line,
-        endLine: offsetToLine(text, endIdx),
-        kind: 'component',
-        varName,
-        label: varName ?? 'ComponentBuilder',
-        embeds: [],
-        components: rows,
-        files: [],
+        ...block,
       });
     }
   }
 
-  // 4. Java JDA Button.primary/secondary/success/danger/link(...)
+  // 4. Java JDA Button.primary/secondary/success/danger/link
   const javaBtnRegex = /\bButton\.(primary|secondary|success|danger|link)\s*\(/g;
   const javaStyleMap: Record<string, number> = { primary: 1, secondary: 2, success: 3, danger: 4, link: 5 };
   while ((match = javaBtnRegex.exec(text)) !== null) {
+    const line = getLineNumber(text, match.index);
     const styleName = match[1];
     const openIdx = match.index + match[0].length - 1;
     const closeIdx = findMatchingDelimiter(text, openIdx, '(', ')', CJ_OPTS);
     if (closeIdx === -1) continue;
 
-    const line = offsetToLine(text, match.index);
     const args = splitTopLevel(text.slice(openIdx + 1, closeIdx), ',', CJ_OPTS);
-    const first = unquoteString(args[0] ?? '');
-    const second = unquoteString(args[1] ?? '');
+    const first = resolveDynamicText(args[0], constants, CJ_OPTS);
+    const second = resolveDynamicText(args[1], constants, CJ_OPTS);
     if (second) {
-      const btn: DiscordComponent = {
-        type: 2,
-        style: javaStyleMap[styleName] ?? 1,
-        label: second,
-        custom_id: styleName !== 'link' ? first : undefined,
-        url: styleName === 'link' ? first : undefined,
+      looseButtons.push({
         line,
-      };
-      drafts.push({
-        line,
-        endLine: offsetToLine(text, closeIdx),
-        kind: 'component',
-        label: `Botão — ${second}`,
-        embeds: [],
-        components: [{ type: 1, components: [btn], line }],
-        files: [],
+        btn: {
+          type: 2,
+          style: javaStyleMap[styleName] ?? 1,
+          label: second,
+          custom_id: styleName !== 'link' ? first : undefined,
+          url: styleName === 'link' ? first : undefined,
+        },
       });
     }
   }
 
-  return finalizePreview(drafts);
+  for (let i = 0; i < looseButtons.length; i += 5) {
+    const chunk = looseButtons.slice(i, i + 5);
+    const line = chunk[0].line;
+    const block = { embeds: [], components: [{ type: 1, components: chunk.map((c) => c.btn) }], files: [] };
+    messages.push({
+      id: `cj-btns-${line}-${seq}`,
+      label: `Botões #${seq++}`,
+      line,
+      ...block,
+    });
+  }
+
+  return finalizePreview(messages);
 }
