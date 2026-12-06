@@ -119,6 +119,8 @@ export class PreviewPanel {
       --btn-success-hover: #007231;
       --btn-danger: #da373c;
       --btn-danger-hover: #bc2c31;
+      --drawer-height: 240px;
+      --drawer-width: 260px;
     }
 
     html[data-theme="light"] {
@@ -157,6 +159,7 @@ export class PreviewPanel {
       height: 100%;
       margin: 0;
       padding: 0;
+      overflow: hidden;
     }
 
     body {
@@ -168,6 +171,16 @@ export class PreviewPanel {
       font-size: 15px;
       line-height: 1.375;
       -webkit-font-smoothing: antialiased;
+    }
+
+    body.resizing-v {
+      user-select: none;
+      cursor: ns-resize !important;
+    }
+
+    body.resizing-h {
+      user-select: none;
+      cursor: ew-resize !important;
     }
 
     /* Channel Top Bar */
@@ -210,19 +223,16 @@ export class PreviewPanel {
 
     .icon-btn {
       position: relative;
-      min-width: 30px;
+      width: 30px;
       height: 30px;
-      padding: 0 7px;
+      padding: 0;
       border-radius: 6px;
       border: 1px solid transparent;
       background: transparent;
       color: var(--text-muted);
-      font-size: 13px;
-      font-weight: 700;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 5px;
       cursor: pointer;
       transition: background-color 0.12s ease, color 0.12s ease, border-color 0.12s ease;
     }
@@ -244,13 +254,15 @@ export class PreviewPanel {
       color: var(--text-strong);
     }
 
-    .var-count-dot {
-      font-size: 10.5px;
-      font-weight: 700;
-      padding: 0 5px;
-      border-radius: 9px;
+    .var-indicator {
+      position: absolute;
+      top: 4px;
+      right: 4px;
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
       background: var(--accent-purple);
-      color: #ffffff;
+      display: none;
     }
 
     /* Multi-file Channel Tabs */
@@ -279,6 +291,7 @@ export class PreviewPanel {
       border: 1px solid transparent;
       background: transparent;
       color: var(--text-muted);
+      font-family: inherit;
       font-size: 12.5px;
       font-weight: 500;
       cursor: pointer;
@@ -286,6 +299,7 @@ export class PreviewPanel {
       flex-shrink: 0;
     }
 
+    .file-tab svg { flex-shrink: 0; }
     .file-tab:hover { background: rgba(128, 132, 142, 0.14); color: var(--text-normal); }
     .file-tab.active { background: var(--bg-card); border-color: var(--border-card); color: var(--text-strong); }
 
@@ -302,48 +316,150 @@ export class PreviewPanel {
       margin-left: 2px;
       width: 16px;
       height: 16px;
+      padding: 0;
+      border: none;
       border-radius: 4px;
+      background: transparent;
+      color: inherit;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      font-size: 13px;
+      cursor: pointer;
       opacity: 0.65;
     }
 
     .tab-close:hover { background: rgba(218, 55, 60, 0.25); color: #ff7b7f; opacity: 1; }
 
     .add-file-btn {
-      width: 26px;
       height: 26px;
-      padding: 0;
+      padding: 0 9px;
       border-radius: 6px;
       border: 1px dashed var(--border-card);
       background: transparent;
       color: var(--text-muted);
-      font-size: 16px;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
       display: inline-flex;
       align-items: center;
       justify-content: center;
+      gap: 5px;
       cursor: pointer;
       flex-shrink: 0;
+      white-space: nowrap;
     }
 
     .add-file-btn:hover { color: var(--text-strong); border-color: var(--text-muted); }
+
+    /* Workspace Split Container (Top / Left / Right Dock) */
+    .workspace-body {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      overflow: hidden;
+    }
+
+    .workspace-body.dock-top { flex-direction: column; }
+    .workspace-body.dock-left { flex-direction: row; }
+    .workspace-body.dock-right { flex-direction: row-reverse; }
+
+    .preview-pane {
+      flex: 1;
+      min-width: 0;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
 
     /* Variable Simulator Drawer */
     .var-drawer {
       flex-shrink: 0;
       background: var(--bg-panel);
-      border-bottom: 1px solid var(--border-header);
-      padding: 12px 14px;
+      padding: 10px 12px;
       display: none;
       flex-direction: column;
-      gap: 10px;
-      max-height: 44vh;
+      gap: 9px;
       overflow-y: auto;
     }
 
     .var-drawer.open { display: flex; }
+
+    .workspace-body.dock-top .var-drawer {
+      width: 100%;
+      height: var(--drawer-height);
+      min-height: 110px;
+      max-height: 78%;
+    }
+
+    .workspace-body.dock-left .var-drawer,
+    .workspace-body.dock-right .var-drawer {
+      height: 100%;
+      width: var(--drawer-width);
+      min-width: 190px;
+      max-width: 65%;
+    }
+
+    /* Drag Resizer Handle */
+    .var-resizer {
+      display: none;
+      flex-shrink: 0;
+      background: var(--bg-tabs);
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      z-index: 5;
+      transition: background-color 0.12s ease;
+    }
+
+    .var-drawer.open + .var-resizer {
+      display: flex;
+    }
+
+    .var-resizer::after {
+      content: '';
+      border-radius: 99px;
+      background: var(--border-card);
+      transition: background-color 0.12s ease, transform 0.12s ease;
+    }
+
+    .var-resizer:hover,
+    .var-resizer.dragging {
+      background: var(--accent-purple-soft);
+    }
+
+    .var-resizer:hover::after,
+    .var-resizer.dragging::after {
+      background: var(--accent-purple);
+    }
+
+    .workspace-body.dock-top .var-resizer {
+      height: 8px;
+      width: 100%;
+      cursor: ns-resize;
+      border-top: 1px solid var(--border-header);
+      border-bottom: 1px solid var(--border-header);
+    }
+
+    .workspace-body.dock-top .var-resizer::after {
+      width: 40px;
+      height: 3px;
+    }
+
+    .workspace-body.dock-left .var-resizer,
+    .workspace-body.dock-right .var-resizer {
+      width: 8px;
+      height: 100%;
+      cursor: ew-resize;
+      border-left: 1px solid var(--border-header);
+      border-right: 1px solid var(--border-header);
+    }
+
+    .workspace-body.dock-left .var-resizer::after,
+    .workspace-body.dock-right .var-resizer::after {
+      width: 3px;
+      height: 40px;
+    }
 
     .var-drawer-head {
       display: flex;
@@ -351,6 +467,7 @@ export class PreviewPanel {
       justify-content: space-between;
       gap: 8px;
       flex-wrap: wrap;
+      flex-shrink: 0;
     }
 
     .var-drawer-title {
@@ -359,13 +476,57 @@ export class PreviewPanel {
       color: var(--text-strong);
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 6px;
+      flex-wrap: wrap;
     }
 
     .var-drawer-sub {
-      font-size: 11.5px;
+      font-size: 11px;
       font-weight: 500;
       color: var(--text-muted);
+    }
+
+    /* Dock Layout Switcher (SVG + Texto no Topo; apenas SVG nas laterais) */
+    .dock-switch {
+      display: inline-flex;
+      align-items: center;
+      background: var(--bg-tabs);
+      border: 1px solid var(--border-header);
+      border-radius: 6px;
+      padding: 2px;
+      gap: 2px;
+      flex-shrink: 0;
+    }
+
+    .dock-btn {
+      height: 24px;
+      padding: 0 8px;
+      border: none;
+      border-radius: 4px;
+      background: transparent;
+      color: var(--text-muted);
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      transition: background-color 0.12s ease, color 0.12s ease;
+    }
+
+    .dock-btn svg,
+    .mini-btn svg,
+    .line-badge svg {
+      flex-shrink: 0;
+    }
+
+    .dock-btn:hover { color: var(--text-strong); }
+
+    .dock-btn.active {
+      background: var(--accent-purple);
+      color: #ffffff;
     }
 
     .var-actions {
@@ -373,10 +534,11 @@ export class PreviewPanel {
       align-items: center;
       gap: 6px;
       flex-wrap: wrap;
+      flex-shrink: 0;
     }
 
     .mini-btn {
-      height: 26px;
+      height: 28px;
       padding: 0 9px;
       border-radius: 5px;
       border: 1px solid var(--border-card);
@@ -386,6 +548,11 @@ export class PreviewPanel {
       font-size: 11.5px;
       font-weight: 600;
       cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      white-space: nowrap;
     }
 
     .mini-btn:hover { border-color: var(--text-muted); color: var(--text-strong); }
@@ -398,10 +565,37 @@ export class PreviewPanel {
 
     .mini-btn.primary:hover { filter: brightness(1.08); }
 
+    /* Modo lateral (Esquerda/Direita): oculta rótulos e mantém apenas SVGs compactos */
+    .workspace-body.dock-left .dock-btn .btn-label,
+    .workspace-body.dock-right .dock-btn .btn-label,
+    .workspace-body.dock-left .var-actions .btn-label,
+    .workspace-body.dock-right .var-actions .btn-label {
+      display: none;
+    }
+
+    .workspace-body.dock-left .dock-btn,
+    .workspace-body.dock-right .dock-btn {
+      width: 26px;
+      padding: 0;
+    }
+
+    .workspace-body.dock-left .var-actions .mini-btn,
+    .workspace-body.dock-right .var-actions .mini-btn {
+      width: 30px;
+      padding: 0;
+    }
+
     .var-grid {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
       gap: 8px;
+      flex-shrink: 0;
+    }
+
+    /* Em modo lateral (vertical), todos os campos ficam empilhados um em cima do outro */
+    .workspace-body.dock-left .var-grid,
+    .workspace-body.dock-right .var-grid {
+      grid-template-columns: 1fr;
     }
 
     .var-field {
@@ -412,6 +606,7 @@ export class PreviewPanel {
       border: 1px solid var(--border-header);
       border-radius: 6px;
       padding: 7px 8px;
+      min-width: 0;
     }
 
     .var-field-top {
@@ -431,16 +626,20 @@ export class PreviewPanel {
     }
 
     .var-del {
+      width: 18px;
+      height: 18px;
       border: none;
+      border-radius: 4px;
       background: transparent;
       color: var(--text-muted);
-      font-size: 13px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
       cursor: pointer;
-      padding: 0 3px;
-      line-height: 1;
+      padding: 0;
     }
 
-    .var-del:hover { color: #ff7b7f; }
+    .var-del:hover { background: rgba(218, 55, 60, 0.2); color: #ff7b7f; }
 
     .var-input {
       width: 100%;
@@ -453,6 +652,7 @@ export class PreviewPanel {
       font-family: inherit;
       font-size: 12.5px;
       outline: none;
+      min-width: 0;
     }
 
     .var-input:focus { border-color: var(--accent-purple); }
@@ -460,11 +660,17 @@ export class PreviewPanel {
     .var-add-row {
       display: flex;
       gap: 6px;
-      padding-top: 4px;
+      padding-top: 6px;
       border-top: 1px solid var(--border-header);
+      flex-shrink: 0;
     }
 
     .var-add-row .var-input { flex: 1; }
+
+    .workspace-body.dock-left .var-add-row,
+    .workspace-body.dock-right .var-add-row {
+      flex-direction: column;
+    }
 
     .var-empty {
       font-size: 12px;
@@ -516,13 +722,16 @@ export class PreviewPanel {
     }
 
     .focus-tag {
-      padding: 2px 7px;
-      border-radius: 4px;
+      width: 24px;
+      height: 24px;
+      padding: 0;
+      border-radius: 5px;
       background: var(--accent-purple-soft);
       border: 1px solid var(--accent-purple-border);
-      font-size: 11px;
-      font-weight: 700;
       color: var(--text-strong);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
       flex-shrink: 0;
     }
 
@@ -554,6 +763,7 @@ export class PreviewPanel {
       flex-direction: column;
       gap: 6px;
       padding: 0 16px;
+      flex-shrink: 0;
     }
 
     .issues:not(:empty) { padding-top: 10px; }
@@ -580,21 +790,20 @@ export class PreviewPanel {
     /* Chat Scroll Area */
     .chat-scroll {
       flex: 1;
+      min-height: 0;
       overflow-y: auto;
       padding: 12px 0 24px;
     }
 
     /* Block Card Separator Header */
-    .block-card {
-      margin: 0 0 12px;
-    }
+    .block-card { margin: 0 0 12px; }
 
     .block-meta {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 8px;
-      padding: 6px 16px;
+      padding: 6px 14px;
       margin: 6px 14px 4px;
       border-radius: 6px;
       background: var(--bg-tabs);
@@ -632,13 +841,18 @@ export class PreviewPanel {
     }
 
     .line-badge {
-      padding: 2px 7px;
-      border-radius: 4px;
+      height: 28px;
+      padding: 0 8px;
+      border-radius: 5px;
       border: 1px solid var(--border-card);
       background: var(--bg-card);
       color: var(--text-muted);
       font-family: Consolas, monospace;
       font-size: 11px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
       cursor: pointer;
     }
 
@@ -669,10 +883,13 @@ export class PreviewPanel {
 
     .file-divider-link {
       cursor: pointer;
-      padding: 2px 8px;
+      padding: 3px 9px;
       border-radius: 10px;
       background: var(--bg-tabs);
       border: 1px solid var(--border-header);
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
     }
 
     .file-divider-link:hover { color: var(--text-strong); border-color: var(--text-muted); }
@@ -680,7 +897,7 @@ export class PreviewPanel {
     /* Message Row */
     .message {
       position: relative;
-      padding: 4px 20px 8px 72px;
+      padding: 4px 16px 8px 68px;
       min-height: 48px;
       transition: background-color 0.08s ease;
     }
@@ -701,7 +918,7 @@ export class PreviewPanel {
 
     .avatar {
       position: absolute;
-      left: 16px;
+      left: 14px;
       top: 4px;
       width: 40px;
       height: 40px;
@@ -720,6 +937,7 @@ export class PreviewPanel {
       gap: 6px;
       line-height: 1.375;
       margin-bottom: 4px;
+      flex-wrap: wrap;
     }
 
     .username { font-size: 15px; font-weight: 500; color: var(--text-bot); }
@@ -752,13 +970,14 @@ export class PreviewPanel {
       flex-direction: column;
       gap: 6px;
       align-items: flex-start;
+      max-width: 100%;
     }
 
     /* Embed */
     .embed {
       width: fit-content;
-      min-width: 260px;
-      max-width: 520px;
+      min-width: min(240px, 100%);
+      max-width: min(520px, 100%);
       background: var(--bg-card);
       border: 1px solid var(--border-card);
       border-left: 4px solid var(--accent-default);
@@ -783,7 +1002,7 @@ export class PreviewPanel {
     }
 
     .embed-author img { width: 20px; height: 20px; border-radius: 50%; object-fit: cover; }
-    .embed-title { font-size: 16px; font-weight: 700; color: var(--text-strong); line-height: 1.3; }
+    .embed-title { font-size: 16px; font-weight: 700; color: var(--text-strong); line-height: 1.3; word-break: break-word; }
     .embed-title a { color: var(--text-link); text-decoration: none; }
     .embed-title a:hover { text-decoration: underline; }
     .embed-desc { font-size: 14px; line-height: 1.42; color: var(--text-normal); word-break: break-word; }
@@ -795,10 +1014,10 @@ export class PreviewPanel {
       margin-top: 2px;
     }
 
-    .field { grid-column: span 12; }
+    .field { grid-column: span 12; min-width: 0; }
     .field.inline { grid-column: span 4; }
-    .field-name { font-size: 13.5px; font-weight: 700; color: var(--text-strong); margin-bottom: 2px; }
-    .field-value { font-size: 13.5px; line-height: 1.4; }
+    .field-name { font-size: 13.5px; font-weight: 700; color: var(--text-strong); margin-bottom: 2px; word-break: break-word; }
+    .field-value { font-size: 13.5px; line-height: 1.4; word-break: break-word; }
     .embed-img { max-width: 100%; max-height: 300px; border-radius: 6px; margin-top: 4px; object-fit: contain; }
 
     .embed-footer {
@@ -813,14 +1032,14 @@ export class PreviewPanel {
     .embed-footer img { width: 18px; height: 18px; border-radius: 50%; object-fit: cover; }
 
     /* Attachments */
-    .attachment-list { display: flex; flex-wrap: wrap; gap: 8px; }
+    .attachment-list { display: flex; flex-wrap: wrap; gap: 8px; max-width: 100%; }
 
     .attachment-card {
       display: inline-flex;
       align-items: center;
       gap: 10px;
-      min-width: 240px;
-      max-width: 420px;
+      min-width: min(220px, 100%);
+      max-width: min(420px, 100%);
       padding: 10px 14px;
       border-radius: 8px;
       background: var(--bg-card);
@@ -831,13 +1050,13 @@ export class PreviewPanel {
     .attachment-info { display: flex; flex-direction: column; min-width: 0; }
     .attachment-name { font-size: 13.5px; font-weight: 600; color: var(--text-link); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .attachment-meta { font-size: 11.5px; color: var(--text-muted); }
-    .attachment-img { max-width: 380px; max-height: 260px; border-radius: 8px; border: 1px solid var(--border-card); object-fit: cover; }
+    .attachment-img { max-width: min(380px, 100%); max-height: 260px; border-radius: 8px; border: 1px solid var(--border-card); object-fit: cover; }
 
     /* Components V2 */
     .v2-container {
       width: fit-content;
-      min-width: 300px;
-      max-width: 560px;
+      min-width: min(260px, 100%);
+      max-width: min(560px, 100%);
       background: var(--bg-card);
       border: 1px solid var(--border-card);
       border-left: 4px solid var(--accent-default);
@@ -954,59 +1173,131 @@ export class PreviewPanel {
       <span class="channel-name" id="channelName">preview-ui</span>
     </div>
     <div class="channel-actions">
-      <button class="icon-btn" id="varToggle" title="Simulador de Variáveis e Placeholders">
-        <span>{x}</span>
-        <span class="var-count-dot" id="varCountDot" style="display:none">0</span>
+      <button class="icon-btn" id="varToggle" title="Simulador de Variáveis e Placeholders" aria-label="Simulador de Variáveis">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M8 3H7a2 2 0 0 0-2 2v5a2 2 0 0 1-2 2 2 2 0 0 1 2 2v5c0 1.1.9 2 2 2h1"/>
+          <path d="M16 21h1a2 2 0 0 0 2-2v-5c0-1.1.9-2 2-2a2 2 0 0 1-2-2V5a2 2 0 0 0-2-2h-1"/>
+        </svg>
+        <span class="var-indicator" id="varIndicator"></span>
       </button>
-      <button class="icon-btn" id="mentionToggle" title="Alternar destaque de menção" aria-label="Alternar destaque de menção">@</button>
+      <button class="icon-btn" id="mentionToggle" title="Alternar destaque de menção" aria-label="Alternar destaque de menção">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="4"/>
+          <path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8"/>
+        </svg>
+      </button>
       <button class="icon-btn" id="themeToggle" title="Mudar para modo claro" aria-label="Alternar modo claro e escuro"></button>
     </div>
   </header>
 
   <nav class="file-tabs" id="fileTabs" aria-label="Arquivos monitorados"></nav>
 
-  <section class="var-drawer" id="varDrawer" aria-label="Simulador de Variáveis">
-    <div class="var-drawer-head">
-      <div class="var-drawer-title">
-        <span>Simulador de Variáveis</span>
-        <span class="var-drawer-sub" id="varDrawerSub">0 detectadas</span>
+  <div class="workspace-body dock-top" id="workspaceBody">
+    <section class="var-drawer" id="varDrawer" aria-label="Simulador de Variáveis">
+      <div class="var-drawer-head">
+        <div class="var-drawer-title">
+          <span>Simulador de Variáveis</span>
+          <span class="var-drawer-sub" id="varDrawerSub">0 detectadas</span>
+        </div>
+        <div class="dock-switch" id="dockSwitch" role="group" aria-label="Posição do simulador">
+          <button class="dock-btn" data-dock="left" title="Exibir na lateral esquerda (vertical)" aria-label="Esquerda">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
+              <rect x="1.75" y="1.75" width="12.5" height="12.5" rx="2" stroke="currentColor" stroke-width="1.5"/>
+              <path d="M2 3.5C2 2.67 2.67 2 3.5 2H6.5V14H3.5C2.67 14 2 13.33 2 12.5V3.5Z" fill="currentColor"/>
+            </svg>
+            <span class="btn-label">Esquerda</span>
+          </button>
+          <button class="dock-btn" data-dock="right" title="Exibir na lateral direita (vertical)" aria-label="Direita">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
+              <rect x="1.75" y="1.75" width="12.5" height="12.5" rx="2" stroke="currentColor" stroke-width="1.5"/>
+              <path d="M9.5 2H12.5C13.33 2 14 2.67 14 3.5V12.5C14 13.33 13.33 14 12.5 14H9.5V2Z" fill="currentColor"/>
+            </svg>
+            <span class="btn-label">Direita</span>
+          </button>
+          <button class="dock-btn active" data-dock="top" title="Exibir no topo (horizontal)" aria-label="Topo">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
+              <rect x="1.75" y="1.75" width="12.5" height="12.5" rx="2" stroke="currentColor" stroke-width="1.5"/>
+              <path d="M2 3.5C2 2.67 2.67 2 3.5 2H12.5C13.33 2 14 2.67 14 3.5V6.5H2V3.5Z" fill="currentColor"/>
+            </svg>
+            <span class="btn-label">Topo</span>
+          </button>
+        </div>
       </div>
+
       <div class="var-actions">
-        <button class="mini-btn primary" id="autoFillBtn" title="Preenche todas as variáveis detectadas com exemplos realistas">Preencher exemplos</button>
-        <button class="mini-btn" id="clearVarsBtn" title="Limpa todos os valores simulados">Limpar</button>
-        <button class="mini-btn" id="loadPresetBtn" style="display:none" title="Carrega .discord-preview.json do workspace">Carregar .json</button>
-        <button class="mini-btn" id="savePresetBtn" title="Salva os valores atuais em .discord-preview.json">Salvar .json</button>
+        <button class="mini-btn primary" id="autoFillBtn" title="Preenche todas as variáveis detectadas com exemplos realistas" aria-label="Preencher exemplos">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/>
+            <path d="M20 3v4M22 5h-4"/>
+          </svg>
+          <span class="btn-label">Preencher exemplos</span>
+        </button>
+        <button class="mini-btn" id="clearVarsBtn" title="Limpa todos os valores simulados" aria-label="Limpar">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 6h18"/>
+            <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/>
+            <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+          </svg>
+          <span class="btn-label">Limpar</span>
+        </button>
+        <button class="mini-btn" id="loadPresetBtn" style="display:none" title="Carrega .discord-preview.json do workspace" aria-label="Carregar .json">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>
+          </svg>
+          <span class="btn-label">Carregar .json</span>
+        </button>
+        <button class="mini-btn" id="savePresetBtn" title="Salva os valores atuais em .discord-preview.json" aria-label="Salvar .json">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/>
+            <polyline points="17 21 17 13 7 13 7 21"/>
+            <polyline points="7 3 7 8 15 8"/>
+          </svg>
+          <span class="btn-label">Salvar .json</span>
+        </button>
       </div>
-    </div>
-    <div class="var-grid" id="varGrid"></div>
-    <div class="var-add-row">
-      <input class="var-input" id="newVarKey" type="text" placeholder="Nova variável (ex.: user.name)" />
-      <input class="var-input" id="newVarVal" type="text" placeholder="Valor simulado (ex.: Kallum)" />
-      <button class="mini-btn" id="addCustomVarBtn">Adicionar</button>
-    </div>
-  </section>
 
-  <div class="sub-bar" id="subBar"></div>
-  <div class="issues" id="issues"></div>
+      <div class="var-grid" id="varGrid"></div>
 
-  <main class="chat-scroll" id="stage">
-    <div class="empty">Abra um arquivo suportado (.ts, .js, .py, .go, .cs, .java, .json) para visualizar aqui.</div>
-  </main>
-
-  <footer class="input-wrap">
-    <div class="input-box">
-      <div class="input-left">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
-          <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm5 11h-4v4h-2v-4H7v-2h4V7h2v4h4v2z"/>
-        </svg>
-        <span class="input-placeholder" id="inputPlaceholder">Conversar em #preview-ui</span>
+      <div class="var-add-row">
+        <input class="var-input" id="newVarKey" type="text" placeholder="Nova variável (ex.: user.name)" />
+        <input class="var-input" id="newVarVal" type="text" placeholder="Valor simulado (ex.: Kallum)" />
+        <button class="mini-btn" id="addCustomVarBtn" title="Adicionar variável personalizada">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="12" y1="5" x2="12" y2="19"/>
+            <line x1="5" y1="12" x2="19" y2="12"/>
+          </svg>
+          <span>Adicionar</span>
+        </button>
       </div>
+    </section>
+
+    <div class="var-resizer" id="varResizer" title="Arraste para redimensionar (duplo clique para restaurar)"></div>
+
+    <div class="preview-pane" id="previewPane">
+      <div class="sub-bar" id="subBar"></div>
+      <div class="issues" id="issues"></div>
+
+      <main class="chat-scroll" id="stage">
+        <div class="empty">Abra um arquivo suportado (.ts, .js, .py, .go, .cs, .java, .json) para visualizar aqui.</div>
+      </main>
+
+      <footer class="input-wrap">
+        <div class="input-box">
+          <div class="input-left">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm5 11h-4v4h-2v-4H7v-2h4V7h2v4h4v2z"/>
+            </svg>
+            <span class="input-placeholder" id="inputPlaceholder">Conversar em #preview-ui</span>
+          </div>
+        </div>
+      </footer>
     </div>
-  </footer>
+  </div>
 
   <script nonce="${nonce}">
     const vscode = acquireVsCodeApi();
 
+    const workspaceBodyEl = document.getElementById('workspaceBody');
     const stageEl = document.getElementById('stage');
     const issuesEl = document.getElementById('issues');
     const fileTabsEl = document.getElementById('fileTabs');
@@ -1016,8 +1307,10 @@ export class PreviewPanel {
     const mentionBtn = document.getElementById('mentionToggle');
     const themeBtn = document.getElementById('themeToggle');
     const varToggleBtn = document.getElementById('varToggle');
-    const varCountDotEl = document.getElementById('varCountDot');
+    const varIndicatorEl = document.getElementById('varIndicator');
     const varDrawerEl = document.getElementById('varDrawer');
+    const varResizerEl = document.getElementById('varResizer');
+    const dockSwitchEl = document.getElementById('dockSwitch');
     const varDrawerSubEl = document.getElementById('varDrawerSub');
     const varGridEl = document.getElementById('varGrid');
     const autoFillBtn = document.getElementById('autoFillBtn');
@@ -1029,7 +1322,7 @@ export class PreviewPanel {
     const addCustomVarBtn = document.getElementById('addCustomVarBtn');
 
     const SUN_SVG =
-      '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+      '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
         '<circle cx="12" cy="12" r="4"/>' +
         '<path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>' +
       '</svg>';
@@ -1037,6 +1330,62 @@ export class PreviewPanel {
     const MOON_SVG =
       '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
         '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>' +
+      '</svg>';
+
+    const LAYERS_SVG =
+      '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+        '<polygon points="12 2 2 7 12 12 22 7 12 2"/>' +
+        '<polyline points="2 17 12 22 22 17"/>' +
+        '<polyline points="2 12 12 17 22 12"/>' +
+      '</svg>';
+
+    const FILE_TAB_SVG =
+      '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+        '<path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/>' +
+        '<polyline points="14 2 14 8 20 8"/>' +
+      '</svg>';
+
+    const PLUS_SVG =
+      '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">' +
+        '<line x1="12" y1="5" x2="12" y2="19"/>' +
+        '<line x1="5" y1="12" x2="19" y2="12"/>' +
+      '</svg>';
+
+    const CLOSE_SVG =
+      '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">' +
+        '<line x1="18" y1="6" x2="6" y2="18"/>' +
+        '<line x1="6" y1="6" x2="18" y2="18"/>' +
+      '</svg>';
+
+    const CODE_LINE_SVG =
+      '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+        '<polyline points="16 18 22 12 16 6"/>' +
+        '<polyline points="8 6 2 12 8 18"/>' +
+      '</svg>';
+
+    const FOCUS_SVG =
+      '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+        '<circle cx="12" cy="12" r="3"/>' +
+        '<path d="M3 7V5a2 2 0 0 1 2-2h2"/>' +
+        '<path d="M17 3h2a2 2 0 0 1 2 2v2"/>' +
+        '<path d="M21 17v2a2 2 0 0 1-2 2h-2"/>' +
+        '<path d="M7 21H5a2 2 0 0 1-2-2v-2"/>' +
+      '</svg>';
+
+    const OPEN_PREVIEW_SVG =
+      '<svg width="14" height="14" viewBox="0 0 16 16" fill="none">' +
+        '<rect x="8.5" y="2" width="5.5" height="12" rx="1" stroke="currentColor" stroke-width="1.35"/>' +
+        '<path d="M8.5 2H3C2.45 2 2 2.45 2 3V6.5" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/>' +
+        '<circle cx="4.5" cy="10" r="2.2" stroke="currentColor" stroke-width="1.35"/>' +
+        '<path d="M6.1 11.6L7.5 13" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/>' +
+      '</svg>';
+
+    const LIST_ALL_SVG =
+      '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+        '<rect x="3" y="3" width="7" height="7" rx="1"/>' +
+        '<rect x="14" y="3" width="7" height="7" rx="1"/>' +
+        '<rect x="14" y="14" width="7" height="7" rx="1"/>' +
+        '<rect x="3" y="14" width="7" height="7" rx="1"/>' +
       '</svg>';
 
     const FILE_SVG =
@@ -1052,6 +1401,34 @@ export class PreviewPanel {
         '<path d="M9.5 15.5c1.5 1 3.5 1 5 0" stroke="#57f287" stroke-width="1.5" stroke-linecap="round"/>' +
       '</svg>';
 
+    const DEFAULT_DRAWER_HEIGHT = 240;
+    const DEFAULT_DRAWER_WIDTH = 260;
+
+    const savedUi = vscode.getState() || {};
+    let uiPrefs = {
+      theme: savedUi.theme === 'light' ? 'light' : 'dark',
+      dockMode: ['top', 'left', 'right'].includes(savedUi.dockMode) ? savedUi.dockMode : 'top',
+      drawerHeight: typeof savedUi.drawerHeight === 'number' ? savedUi.drawerHeight : DEFAULT_DRAWER_HEIGHT,
+      drawerWidth: typeof savedUi.drawerWidth === 'number' ? savedUi.drawerWidth : DEFAULT_DRAWER_WIDTH,
+    };
+
+    function persistUiPrefs() {
+      vscode.setState(uiPrefs);
+    }
+
+    function applyLayoutPrefs() {
+      document.documentElement.dataset.theme = uiPrefs.theme;
+      document.documentElement.style.setProperty('--drawer-height', uiPrefs.drawerHeight + 'px');
+      document.documentElement.style.setProperty('--drawer-width', uiPrefs.drawerWidth + 'px');
+
+      workspaceBodyEl.classList.remove('dock-top', 'dock-left', 'dock-right');
+      workspaceBodyEl.classList.add('dock-' + uiPrefs.dockMode);
+
+      dockSwitchEl.querySelectorAll('.dock-btn').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.dock === uiPrefs.dockMode);
+      });
+    }
+
     let isMentionHighlighted = false;
     let isVarDrawerOpen = false;
     let viewMode = 'single';
@@ -1066,12 +1443,86 @@ export class PreviewPanel {
       themeBtn.innerHTML = isDark ? SUN_SVG : MOON_SVG;
       themeBtn.title = isDark ? 'Mudar para modo claro' : 'Mudar para modo escuro';
     }
+
+    applyLayoutPrefs();
     updateThemeButton();
 
     themeBtn.addEventListener('click', () => {
-      const html = document.documentElement;
-      html.dataset.theme = html.dataset.theme === 'dark' ? 'light' : 'dark';
+      uiPrefs.theme = uiPrefs.theme === 'dark' ? 'light' : 'dark';
+      applyLayoutPrefs();
       updateThemeButton();
+      persistUiPrefs();
+    });
+
+    dockSwitchEl.addEventListener('click', (event) => {
+      const btn = event.target.closest('[data-dock]');
+      if (!btn) return;
+      uiPrefs.dockMode = btn.dataset.dock;
+      applyLayoutPrefs();
+      persistUiPrefs();
+    });
+
+    /* Drag-to-resize para o Simulador de Variáveis (Topo, Esquerda ou Direita) */
+    let dragState = null;
+
+    varResizerEl.addEventListener('pointerdown', (event) => {
+      if (event.button !== 0) return;
+      event.preventDefault();
+      varResizerEl.setPointerCapture(event.pointerId);
+      varResizerEl.classList.add('dragging');
+
+      const rect = varDrawerEl.getBoundingClientRect();
+      const isTop = uiPrefs.dockMode === 'top';
+      document.body.classList.add(isTop ? 'resizing-v' : 'resizing-h');
+
+      dragState = {
+        pointerId: event.pointerId,
+        mode: uiPrefs.dockMode,
+        startX: event.clientX,
+        startY: event.clientY,
+        startSize: isTop ? rect.height : rect.width,
+      };
+    });
+
+    varResizerEl.addEventListener('pointermove', (event) => {
+      if (!dragState || event.pointerId !== dragState.pointerId) return;
+
+      if (dragState.mode === 'top') {
+        const maxH = Math.max(150, workspaceBodyEl.clientHeight - 120);
+        const nextH = Math.round(Math.max(110, Math.min(maxH, dragState.startSize + (event.clientY - dragState.startY))));
+        uiPrefs.drawerHeight = nextH;
+        document.documentElement.style.setProperty('--drawer-height', nextH + 'px');
+      } else {
+        const deltaX = dragState.mode === 'left'
+          ? event.clientX - dragState.startX
+          : dragState.startX - event.clientX;
+        const maxW = Math.max(220, workspaceBodyEl.clientWidth - 200);
+        const nextW = Math.round(Math.max(190, Math.min(maxW, dragState.startSize + deltaX)));
+        uiPrefs.drawerWidth = nextW;
+        document.documentElement.style.setProperty('--drawer-width', nextW + 'px');
+      }
+    });
+
+    function finishResize(event) {
+      if (!dragState || event.pointerId !== dragState.pointerId) return;
+      try { varResizerEl.releasePointerCapture(event.pointerId); } catch {}
+      varResizerEl.classList.remove('dragging');
+      document.body.classList.remove('resizing-v', 'resizing-h');
+      dragState = null;
+      persistUiPrefs();
+    }
+
+    varResizerEl.addEventListener('pointerup', finishResize);
+    varResizerEl.addEventListener('pointercancel', finishResize);
+
+    varResizerEl.addEventListener('dblclick', () => {
+      if (uiPrefs.dockMode === 'top') {
+        uiPrefs.drawerHeight = DEFAULT_DRAWER_HEIGHT;
+      } else {
+        uiPrefs.drawerWidth = DEFAULT_DRAWER_WIDTH;
+      }
+      applyLayoutPrefs();
+      persistUiPrefs();
     });
 
     mentionBtn.addEventListener('click', () => {
@@ -1184,16 +1635,14 @@ export class PreviewPanel {
     function updateVarToggleStyle() {
       const { detected, all } = getVisiblePlaceholderKeys();
       const filledCount = all.filter((k) => localVariables[k] && localVariables[k].trim() !== '').length;
-      const badgeVal = filledCount > 0 ? filledCount + '/' + all.length : String(detected.length);
-      if (all.length > 0) {
-        varCountDotEl.style.display = 'inline-block';
-        varCountDotEl.textContent = badgeVal;
-      } else {
-        varCountDotEl.style.display = 'none';
-      }
+
+      varIndicatorEl.style.display = all.length > 0 ? 'block' : 'none';
       varToggleBtn.classList.toggle('var-active', isVarDrawerOpen || filledCount > 0);
+      varToggleBtn.title = all.length > 0
+        ? 'Simulador de Variáveis (' + filledCount + '/' + all.length + ' preenchidas)'
+        : 'Simulador de Variáveis e Placeholders';
       varDrawerSubEl.textContent = detected.length + ' detectada(s) • ' + filledCount + ' preenchida(s)';
-      loadPresetBtn.style.display = workspaceState.hasPresetFile ? 'inline-block' : 'none';
+      loadPresetBtn.style.display = workspaceState.hasPresetFile ? 'inline-flex' : 'none';
     }
 
     function renderVarDrawer(force) {
@@ -1202,7 +1651,6 @@ export class PreviewPanel {
 
       const signature = all.join('||');
       if (!force && signature === lastVarSignature) {
-        // Sincroniza valores sem destruir o foco do input ativo
         varGridEl.querySelectorAll('.var-input').forEach((inp) => {
           if (document.activeElement === inp) return;
           const k = inp.dataset.varKey;
@@ -1225,7 +1673,9 @@ export class PreviewPanel {
           '<div class="var-field">' +
             '<div class="var-field-top">' +
               '<span class="var-key" title="{' + escapeHtml(key) + '}">{' + escapeHtml(key) + '}</span>' +
-              (isCustom ? '<button class="var-del" data-del-var="' + escapeHtml(key) + '" title="Remover variável">×</button>' : '') +
+              (isCustom
+                ? '<button class="var-del" data-del-var="' + escapeHtml(key) + '" title="Remover variável" aria-label="Remover variável">' + CLOSE_SVG + '</button>'
+                : '') +
             '</div>' +
             '<input class="var-input" type="text" data-var-key="' + escapeHtml(key) + '" value="' + escapeHtml(val) + '" placeholder="' + escapeHtml(smartMockValue(key)) + '" />' +
           '</div>'
@@ -1458,7 +1908,7 @@ export class PreviewPanel {
       }
 
       if (comp.type === 13 && comp.file?.url) {
-        const name = comp.file.url.replace(/^attachment:\\/\\//i, '').split(/[\\/]/).pop() || 'arquivo';
+        const name = comp.file.url.replace(/^attachment:\\/\\//i, '').split(/[\\\\/]/).pop() || 'arquivo';
         return renderAttachment({ name, url: /^https?:\\/\\//i.test(comp.file.url) ? comp.file.url : undefined, spoiler: comp.spoiler });
       }
 
@@ -1487,10 +1937,14 @@ export class PreviewPanel {
             '</div>' +
             '<div class="block-meta-right">' +
               '<button class="line-badge" data-action="revealLine" data-uri="' + escapeHtml(file.uri) + '" data-line="' + msg.line + '" title="Ir para a linha ' + msg.line + ' no editor">' +
-                escapeHtml(file.fileName) + ':' + msg.line +
+                CODE_LINE_SVG +
+                '<span>' + escapeHtml(file.fileName) + ':' + msg.line + '</span>' +
               '</button>' +
               (showFocusButton
-                ? '<button class="mini-btn" data-action="focus" data-id="' + escapeHtml(msg.id) + '" title="Ver apenas este bloco">Focar</button>'
+                ? '<button class="mini-btn" data-action="focus" data-id="' + escapeHtml(msg.id) + '" title="Ver apenas este bloco">' +
+                    FOCUS_SVG +
+                    '<span>Focar</span>' +
+                  '</button>'
                 : '') +
             '</div>' +
           '</div>'
@@ -1537,12 +1991,18 @@ export class PreviewPanel {
             subBarEl.classList.add('visible');
             subBarEl.innerHTML =
               '<div class="focus-info">' +
-                '<span class="focus-tag">INDIVIDUAL</span>' +
+                '<span class="focus-tag" title="Visualização individual" aria-label="Visualização individual">' + OPEN_PREVIEW_SVG + '</span>' +
                 '<span class="focus-title">' + escapeHtml(found.label) + '</span>' +
               '</div>' +
               '<div class="block-meta-right">' +
-                '<button class="line-badge" data-action="revealLine" data-uri="' + escapeHtml(file.uri) + '" data-line="' + found.line + '">Linha ' + found.line + '</button>' +
-                '<button class="mini-btn" data-action="clearFocus">Ver todos (' + msgs.length + ')</button>' +
+                '<button class="line-badge" data-action="revealLine" data-uri="' + escapeHtml(file.uri) + '" data-line="' + found.line + '" title="Ir para a linha ' + found.line + ' no editor">' +
+                  CODE_LINE_SVG +
+                  '<span>Linha ' + found.line + '</span>' +
+                '</button>' +
+                '<button class="mini-btn" data-action="clearFocus" title="Exibir todos os blocos do arquivo">' +
+                  LIST_ALL_SVG +
+                  '<span>Ver todos (' + msgs.length + ')</span>' +
+                '</button>' +
               '</div>';
             return;
           }
@@ -1572,7 +2032,8 @@ export class PreviewPanel {
       const tabsHtml = [];
       if (files.length > 1) {
         tabsHtml.push(
-          '<button class="file-tab ' + (viewMode === 'all' ? 'active' : '') + '" data-action="viewAll">' +
+          '<button class="file-tab ' + (viewMode === 'all' ? 'active' : '') + '" data-action="viewAll" title="Exibir todos os arquivos monitorados">' +
+            LAYERS_SVG +
             '<span>Todos</span>' +
             '<span class="tab-count">' + files.length + '</span>' +
           '</button>'
@@ -1584,14 +2045,22 @@ export class PreviewPanel {
         const count = (file.preview.messages || []).length;
         tabsHtml.push(
           '<div class="file-tab ' + (isActive ? 'active' : '') + '" data-action="select" data-uri="' + escapeHtml(file.uri) + '" title="' + escapeHtml(file.relativePath) + ' (duplo clique para abrir)">' +
-            '<span># ' + escapeHtml(file.fileName) + '</span>' +
+            FILE_TAB_SVG +
+            '<span>' + escapeHtml(file.fileName) + '</span>' +
             (count > 0 ? '<span class="tab-count">' + count + '</span>' : '') +
-            (files.length > 1 ? '<span class="tab-close" data-action="remove" data-uri="' + escapeHtml(file.uri) + '" title="Remover">×</span>' : '') +
+            (files.length > 1
+              ? '<button class="tab-close" data-action="remove" data-uri="' + escapeHtml(file.uri) + '" title="Remover arquivo" aria-label="Remover arquivo">' + CLOSE_SVG + '</button>'
+              : '') +
           '</div>'
         );
       }
 
-      tabsHtml.push('<button class="add-file-btn" data-action="addFiles" title="Adicionar arquivos do workspace">+</button>');
+      tabsHtml.push(
+        '<button class="add-file-btn" data-action="addFiles" title="Adicionar arquivos do workspace">' +
+          PLUS_SVG +
+          '<span>Adicionar</span>' +
+        '</button>'
+      );
       fileTabsEl.innerHTML = tabsHtml.join('');
 
       if (!files.length) {
@@ -1600,7 +2069,7 @@ export class PreviewPanel {
         issuesEl.innerHTML = '';
         subBarEl.classList.remove('visible');
         renderVarDrawer(false);
-        stageEl.innerHTML = '<div class="empty">Nenhum arquivo monitorado. Abra um arquivo ou clique em "+" acima.</div>';
+        stageEl.innerHTML = '<div class="empty">Nenhum arquivo monitorado. Abra um arquivo ou clique em "Adicionar" acima.</div>';
         return;
       }
 
@@ -1636,8 +2105,9 @@ export class PreviewPanel {
         if (viewMode === 'all') {
           sections.push(
             '<div class="file-divider">' +
-              '<span class="file-divider-link" data-action="open" data-uri="' + escapeHtml(file.uri) + '">' +
-                escapeHtml(file.relativePath) +
+              '<span class="file-divider-link" data-action="open" data-uri="' + escapeHtml(file.uri) + '" title="Abrir arquivo no editor">' +
+                FILE_TAB_SVG +
+                '<span>' + escapeHtml(file.relativePath) + '</span>' +
               '</span>' +
             '</div>'
           );

@@ -275,7 +275,6 @@ export function activate(context: vscode.ExtensionContext): void {
     }
   };
 
-  // Se houver .discord-preview.json no workspace e nenhuma variável salva ainda, carrega automaticamente
   if (Object.keys(variables).length === 0) {
     void loadPresetFromDisk(true);
   }
@@ -289,7 +288,8 @@ export function activate(context: vscode.ExtensionContext): void {
 
   const openItemCommand = vscode.commands.registerCommand(
     'discordPreview.openItem',
-    async (uri: vscode.Uri, messageId: string) => {
+    async (uriOrStr: vscode.Uri | string, messageId: string) => {
+      const uri = typeof uriOrStr === 'string' ? vscode.Uri.parse(uriOrStr) : uriOrStr;
       PreviewPanel.createOrShow(handleWebviewMessage);
       const key = uri.toString();
       if (!trackedFiles.has(key)) {

@@ -20,8 +20,8 @@ export class DiscordPreviewCodeLensProvider implements vscode.CodeLensProvider {
 
       lenses.push(
         new vscode.CodeLens(range, {
-          title: `$(open-preview) Preview individual • ${msg.label}`,
-          tooltip: 'Clique aqui para abrir a pré-visualização do item',
+          title: '$(open-preview) Abrir Preview',
+          tooltip: `Abrir Preview Individual • ${msg.label}`,
           command: 'discordPreview.openItem',
           arguments: [document.uri, msg.id],
         })

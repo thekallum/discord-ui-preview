@@ -7,79 +7,58 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-06
+
+### Adicionado
+- **Layout flexível e redimensionável no Simulador de Variáveis:** alternância entre encaixe no **Topo** (horizontal), **Esquerda** ou **Direita** (vertical em coluna única com os campos empilhados), divisória arrastável para ajustar altura/largura (duplo clique restaura o tamanho padrão) e persistência automática de tema, posição e dimensões via `vscode.setState`.
+- **Padronização de iconografia SVG:** inclusão de ícones SVG minimalistas em todos os botões da interface (ações do simulador, posição de encaixe, barra de abas, navegação de linha, foco e remoção de itens).
+- **Modo compacto responsivo nas laterais:** ocultação automática dos rótulos de texto nos botões de encaixe e de ação do simulador quando acoplado à esquerda ou à direita, mantendo tooltips explicativos.
+
+### Alterado
+- **Controles do canto superior direito:** botões de Simulador de Variáveis (com indicador discreto de variáveis detectadas), Destaque de Menção e Modo Claro/Escuro simplificados para exibição apenas com ícone SVG, sem texto.
+- **CodeLens e barra de foco individual:** o atalho acima de cada bloco no editor exibe apenas o ícone `$(open-preview)` (com o nome do embed no tooltip), e o selo textual `INDIVIDUAL` no painel foi substituído pelo ícone SVG correspondente.
+
 ## [0.6.0] - 2026-12-06
 
 ### Adicionado
-
-- **Simulador de Variáveis e Placeholders (`{x}`):** nova gaveta integrada ao painel de preview que detecta automaticamente variáveis dinâmicas (`{variavel}`, `${expr}`, `f"..."`, argumentos variáveis e cores dinâmicas) e permite preenchê-las em tempo real para simular a mensagem exata do bot.
-- **Pills clicáveis dentro do preview:** qualquer placeholder não preenchido aparece destacado como badge clicável diretamente no embed/componente — ao clicar, o simulador abre já focado naquela variável.
-- **Preenchimento automático inteligente:** botão **Preencher exemplos** que sugere valores realistas de acordo com o nome da variável (menções, IDs, datas, URLs, notas, cores hex, status, etc.).
-- **Presets compartilháveis (`.discord-preview.json`):** persistência automática das variáveis no `workspaceState` do VS Code e botões para salvar ou carregar presets em `.discord-preview.json` na raiz do projeto, além de suporte a variáveis personalizadas.
-- **Resolução de constantes locais nos parsers:** constantes primitivas (`string`, `number` e `boolean`) declaradas no mesmo arquivo agora são resolvidas automaticamente em TypeScript, JavaScript, Python, Go, C# e Java antes da renderização.
-
-### Alterado
-
-- **Recálculo dinâmico de limites da API:** o validador de limites do Discord (título, descrição, fields, total de 6.000 caracteres e labels) passa a reavaliar os tamanhos usando os valores simulados em tempo real.
-- **Ativação automática por linguagem (`activationEvents`):** o CodeLens `Preview individual` agora aparece assim que qualquer arquivo suportado é aberto no editor, sem precisar abrir o painel antes.
+- **Simulador de Variáveis e Placeholders:** painel integrado que detecta automaticamente expressões dinâmicas (`${expr}`, `f"..."`, `$"..."` e variáveis soltas), permite preencher valores simulados em tempo real, inclui preenchimento automático de exemplos realistas, suporte a cores dinâmicas, variáveis personalizadas e recálculo imediato dos limites da API do Discord.
+- **Pills `{variavel}` clicáveis no preview:** clicar em qualquer placeholder exibido no embed ou componente abre o simulador já focado no campo correspondente.
+- **Resolução de constantes locais nos parsers:** variáveis locais de `string`, `number` e `boolean` agora são resolvidas estaticamente em TypeScript, JavaScript, Python, Go, C# e Java (inclusive dentro de template strings e f-strings).
+- **Persistência e presets compartilháveis (`.discord-preview.json`):** valores simulados são salvos automaticamente no `workspaceState` e podem ser exportados ou carregados via arquivo `.discord-preview.json` na raiz do workspace.
 
 ## [0.5.0] - 2026-11-29
 
 ### Adicionado
-
-- **CodeLens para preview individual no editor:** botão `Preview individual` exibido diretamente acima de cada Embed, Component V2 ou mensagem no código-fonte, permitindo abrir o painel focado somente naquele item (`discordPreview.openItem`).
-- **Listagem separada com localização clicável:** na visualização completa do arquivo, cada embed ou componente agora é renderizado em um card próprio com numeração, nome/variável, badge clicável de arquivo e linha (ex.: `app.py:142`) que leva o cursor diretamente ao trecho correspondente no editor, e botão **Focar**.
-- **Barra de foco individual e filtro rápido:** novo banner no modo individual (com atalhos para ir à linha no código ou voltar à lista completa) e barra de pesquisa na lista para filtrar itens por título, variável ou número de linha.
-
-### Alterado
-
-- **Rastreamento de posição em todos os parsers:** os parsers de TypeScript/JavaScript, JSON/JSONC, Python, Go, C# e Java passaram a registrar linha inicial, linha final e rótulo de cada bloco, filtrando também os alertas de validação da API do Discord para o item focado.
+- **Preview individual via CodeLens:** botão clicável exibido acima de cada Embed ou Component no editor para abrir o painel focado apenas naquele bloco, com alternância rápida para a visão completa do arquivo (`Ver todos`).
+- **Cards separados com navegação direta ao código:** na visualização completa do arquivo, cada bloco é exibido em um card próprio com índice, título/variável, badge `arquivo:linha` clicável (move o cursor direto para a linha no editor) e botão `Focar`.
+- **Barra de filtro rápido:** busca instantânea por título, variável, conteúdo ou número da linha em arquivos com múltiplos blocos.
 
 ### Corrigido
-
-- **Separação de variáveis com o mesmo nome:** correção na resolução de escopo por posição (especialmente em arquivos Python com múltiplos `embed = discord.Embed(...)`, além de TypeScript/JavaScript e Go), evitando que mutações como `add_field` e `set_footer` de funções diferentes fossem mescladas no mesmo card.
-- **Placeholders para expressões dinâmicas em Python:** valores não literais em `Embed`, `add_field`, `set_footer`, `set_author`, `TextDisplay` e `Button` agora exibem `{expressao}` em vez de deixarem campos em branco no preview.
+- **Isolamento de variáveis reutilizadas:** resolução por escopo/posição nos parsers de Python, TypeScript/JavaScript e Go, evitando que múltiplos `embed = discord.Embed(...)` com o mesmo nome de variável em funções diferentes se misturem no mesmo card.
+- **Expressões dinâmicas em campos:** argumentos dinâmicos em métodos como `add_field` passam a exibir `{expressao}` legível em vez de ficarem em branco.
 
 ## [0.4.0] - 2026-11-29
 
 ### Adicionado
-
-- **Suporte a Python (`.py`):** análise estática para `discord.py`, `py-cord` e `nextcord`, reconhecendo `Embed`, mutações (`add_field`, `set_footer`, `set_author`, `set_image`, `set_thumbnail`), Components V2 (`ui.Container`, `ui.TextDisplay`, `ui.Separator`, `ui.Section`, `ui.Thumbnail`, `ui.File`, `ui.ActionRow`, `ui.Button`), decoradores `@ui.button`, anexos `discord.File`, dicionários literais e chamadas `.send()` / `.send_message()`.
-- **Suporte a Go (`.go`):** reconhecimento de structs do `discordgo` (`MessageEmbed`, `MessageSend`, `ActionsRow`, `Button`, `ComponentEmoji`, `MessageEmbedField`, `MessageEmbedAuthor`, `MessageEmbedFooter`, `MessageEmbedImage` e `MessageEmbedThumbnail`).
-- **Suporte a C# (`.cs`):** leitura de builders fluentes do `Discord.Net` (`EmbedBuilder.With*`, `ButtonBuilder.With*` e `ComponentBuilder.WithButton`).
-- **Suporte a Java (`.java`):** leitura de builders e botões do `JDA` (`EmbedBuilder.set*`, `addField` e fábricas `Button.primary/secondary/success/danger/link`).
-- **Suporte a JSONC, TSX e JSX:** compatibilidade com JSON comentado (`.jsonc`) e arquivos React (`.tsx` e `.jsx`).
-- **Arquitetura modular de parsers:** separação da lógica em `src/parsers/` (`shared.ts`, `pythonParser.ts`, `goParser.ts` e `csharpJavaParser.ts`), mantendo o bundle leve e sem dependências nativas.
-
-### Alterado
-
-- **Seletor multi-arquivo e menu do editor:** botão de preview no topo do editor e seletor rápido (`+`) atualizados para listar e monitorar arquivos `.ts`, `.tsx`, `.js`, `.jsx`, `.json`, `.jsonc`, `.py`, `.go`, `.cs` e `.java`.
+- **Suporte multi-linguagem:** novos parsers estáticos para **Python** (`discord.py`, `py-cord`, `nextcord`), **Go** (`discordgo`), **C#** (`Discord.Net`) e **Java** (`JDA`), além de suporte a **JSONC**, **TSX** e **JSX**.
 
 ## [0.3.0] - 2026-11-29
 
 ### Alterado
-
-- **Reformulação do `README.md` focada no usuário final:** documentação reorganizada com foco na instalação pelo VS Code Marketplace (`thekallum.embed-ui-preview`), guia rápido de uso, tabela de controles do painel, exemplos prontos de Embeds e Components V2 e resumo dos limites validados da API do Discord.
+- **Documentação (`README.md`):** reformulação da apresentação, organização dos índices, instruções de instalação e atualização dos badges.
 
 ### Corrigido
-
-- **Badges do `README.md`:** substituição dos endpoints descontinuados (`RETIRED BADGE`) do Shields.io por badges funcionais de instalação no Marketplace e versão sincronizada com o `package.json`.
-- **Workflow de publicação no GitHub Actions:** ajuste no `.github/workflows/publish.yml` para empacotamento único em `.vsix` e publicação automatizada no VS Code Marketplace via `VSCE_PAT`.
+- **Pipeline de CI/CD:** ajustes no workflow de empacotamento e publicação da extensão.
 
 ## [0.2.0] - 2026-11-29
 
 ### Adicionado
-
-- **Publicação no VS Code Marketplace:** configuração de metadados oficiais (`thekallum.embed-ui-preview`), ícone da extensão, `README.md` inicial e empacotamento otimizado com `esbuild` e `.vscodeignore`.
-- **Pipeline de Release (CI/CD):** criação do workflow em `.github/workflows/publish.yml` para build, empacotamento `.vsix` e publicação automática a partir de tags `v*`.
-
-### Alterado
-
-- **Licença do projeto:** adoção da **Mozilla Public License 2.0 (MPL-2.0)** no arquivo `LICENSE` e no manifesto `package.json`.
+- **Publicação no VS Code Marketplace:** disponibilização oficial da extensão sob o identificador `thekallum.embed-ui-preview`.
+- **Licenciamento e automação:** adoção da licença **MPL-2.0** e configuração inicial do workflow de CI/CD para releases automáticas.
 
 ## [0.1.0] - 2026-11-29
 
 ### Adicionado
-
 - **Parser estático via AST (TypeScript Compiler API):** extração em tempo real de Embeds, Components V2, conteúdo de mensagem e anexos a partir de arquivos `.ts`, `.js` e `.json` sem execução de código (`eval`).
 - **Suporte a builders e payloads crus:** reconhecimento de `EmbedBuilder`, `ContainerBuilder`, `TextDisplayBuilder`, `Section`, `Thumbnail`, `SeparatorBuilder`, `FileBuilder`, `ActionRowBuilder`, `ButtonBuilder`, `AttachmentBuilder` e objetos literais com resolução de variáveis locais e enums (`ComponentType`, `ButtonStyle`, `Colors`).
 - **Múltiplos embeds e mensagens:** renderização de múltiplos embeds empilhados na mesma mensagem, múltiplas mensagens no mesmo arquivo e preview de arquivos anexados.
@@ -88,7 +67,8 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/lang/pt-BR/).
 - **Controles rápidos na barra superior:** alternância entre modo claro/escuro (ícone Sol/Lua) e simulação de destaque de menção (`@`).
 - **Validação em tempo real da API do Discord:** alertas automáticos para limites de caracteres em embeds (título, descrição, fields e soma total de 6000), limite de 10 embeds por mensagem, limite de 5 botões por `ActionRow` e conflito entre `IS_COMPONENTS_V2` e embeds legados.
 
-[Unreleased]: https://github.com/thekallum/discord-ui-preview/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/thekallum/discord-ui-preview/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/thekallum/discord-ui-preview/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/thekallum/discord-ui-preview/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/thekallum/discord-ui-preview/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/thekallum/discord-ui-preview/compare/v0.3.0...v0.4.0
