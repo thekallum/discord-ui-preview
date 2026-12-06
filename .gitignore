@@ -2,3 +2,4 @@ node_modules/
 out/
 dist/
 *.vsix
+media/live_ui_preview_gif.gif
