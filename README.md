@@ -10,7 +10,7 @@
 
 **Visualize e simule seus Embeds e Components V2 do Discord sem sair do VS Code.**
 <br>
-Veja em tempo real como suas mensagens, botões, containers e anexos vão aparecer no Discord enquanto você escreve o código — com **Simulador de Variáveis**, preview individual por bloco, navegação direta até a linha no código e suporte a múltiplas linguagens.
+Veja em tempo real como suas mensagens, botões, containers e anexos vão aparecer no Discord enquanto você escreve o código — com **simulador inteligente de variáveis**, **layout redimensionável**, **preview individual por bloco** e suporte a múltiplas linguagens.
 
 [📥 Instalar no VS Code](https://marketplace.visualstudio.com/items?itemName=thekallum.embed-ui-preview) • [🐛 Reportar Bug](https://github.com/thekallum/discord-ui-preview/issues) • [💡 Sugerir Melhoria](https://github.com/thekallum/discord-ui-preview/issues)
 
@@ -25,7 +25,7 @@ Veja em tempo real como suas mensagens, botões, containers e anexos vão aparec
 - [🌐 Linguagens e Bibliotecas Suportadas](#-linguagens-e-bibliotecas-suportadas)
 - [📥 Como Instalar](#-como-instalar)
 - [✨ Como Usar](#-como-usar)
-- [🧪 Simulador de Variáveis e Placeholders](#-simulador-de-variáveis-e-placeholders)
+- [🧪 Simulador de Variáveis e Layout Flexível](#-simulador-de-variáveis-e-layout-flexível)
 - [🎛️ Controles do Painel e do Editor](#️-controles-do-painel-e-do-editor)
 - [🧩 Exemplos Suportados](#-exemplos-suportados)
 - [🛡️ Validações Automáticas da API](#️-validações-automáticas-da-api)
@@ -36,20 +36,19 @@ Veja em tempo real como suas mensagens, botões, containers e anexos vão aparec
 
 ## 📸 Sobre a Extensão
 
-O **Discord UI Live Preview** foi criado para acabar com o vai e volta entre o editor e um servidor de testes só para conferir cores, alinhamento de fields, variáveis dinâmicas ou hierarquia de **Components V2**.
+O **Discord UI Live Preview** foi criado para acabar com o vai e volta entre o editor e um servidor de testes só para conferir cores, alinhamento de fields, valores dinâmicos ou hierarquia de **Components V2**.
 
-A extensão analisa diretamente o seu código de forma 100% estática (sem executar o seu bot) e renderiza um preview fiel ao cliente desktop atual do Discord ao lado do editor — permitindo **simular dados reais nas variáveis**, inspecionar **um único embed via CodeLens** ou navegar por **dezenas de embeds organizados em cards separados**.
+A extensão analisa o seu código de forma **100% estática** (sem executar o bot), resolve constantes locais e strings multilinha automaticamente, transforma expressões dinâmicas em placeholders interativos e renderiza um preview fiel ao cliente desktop atual do Discord ao lado do seu editor.
 
 ### Principais Recursos
 - **⚡ Atualização Instantânea:** Edite textos, cores, emojis ou botões e veja o resultado em tempo real.
-- **🧪 Simulador de Variáveis (`{x}`):** Detecta automaticamente variáveis dinâmicas (`{variavel}`, `${expr}`, `f"..."`, cores dinâmicas) e permite preenchê-las em tempo real — com clique direto no badge dentro do embed, preenchimento automático de exemplos e presets em `.discord-preview.json`.
-- **🎯 Preview Individual direto no Código (CodeLens):** Um botão **`Preview individual`** aparece automaticamente acima de cada Embed ou Component no editor para focar apenas naquele bloco.
-- **📍 Cards Separados com Localização Clicável:** Ao abrir a lista completa do arquivo, cada embed ou componente aparece separado com índice, nome/variável, badge **`arquivo:linha`** clicável (leva o cursor direto para o código), botão **`Focar`** e **filtro rápido**.
-- **🌐 Suporte Multi-linguagem:** Funciona em **TypeScript**, **JavaScript**, **TSX/JSX**, **JSON/JSONC**, **Python**, **Go**, **C#** e **Java**, resolvendo constantes locais automaticamente.
-- **🧩 Embeds & Components V2:** Compatível com Embeds tradicionais, `Container`, `TextDisplay`, `Section`, `Thumbnail`, `Separator`, `File`, `ActionRow`, `Button`, conteúdo textual (`content`) e anexos.
-- **🗂️ Múltiplos Arquivos:** Monitore vários arquivos do seu projeto ao mesmo tempo através de abas estilo canais ou visualize tudo junto no modo **`Todos`**.
-- **🎨 Visual Fiel ao Discord Desktop:** Suporte a Markdown do Discord (`# títulos`, `**negrito**`, `*itálico*`, `` `código` ``, `-# subtexto`, listas, links e `@menções`), modo claro/escuro e destaque de menção.
-- **🛡️ Alerta de Limites antes do Erro:** Receba avisos visuais imediatos quando algum campo ultrapassar os limites oficiais da API do Discord — recalculados inclusive com os valores simulados.
+- **🧪 Simulador Inteligente de Variáveis:** Preencha variáveis dinâmicas (`${ticketId}`, `f"{usuario.mention}"`, cores dinâmicas, URLs), clique direto nos badges `{variavel}` dentro do embed, gere exemplos realistas em um clique ou salve presets em `.discord-preview.json`. Ao focar um único embed, o simulador filtra automaticamente apenas as variáveis usadas por aquele bloco.
+- **📐 Layout Flexível e Redimensionável:** Encaixe o simulador no **Topo** (horizontal) ou nas laterais **Esquerda / Direita** (vertical em coluna única com botões SVG compactos), arraste a divisória para redimensionar e mantenha suas preferências salvas automaticamente.
+- **🎯 Preview Individual direto no Código (CodeLens):** Um ícone discreto de preview aparece acima de cada Embed ou Component no editor para isolar aquele bloco em um clique.
+- **📍 Cards Separados com Navegação:** Na lista completa do arquivo, cada bloco aparece separado com índice, nome/variável, badge `arquivo:linha` clicável (leva o cursor direto ao código), botão `Focar` e barra de filtro rápido.
+- **🌐 Suporte Multi-linguagem:** Compatível com **TypeScript**, **JavaScript**, **TSX/JSX**, **JSON/JSONC**, **Python**, **Go**, **C#** e **Java**.
+- **🧩 Embeds & Components V2:** Suporta Embeds legados, `Container`, `TextDisplay`, `Section`, `Thumbnail`, `Separator`, `File`, `ActionRow`, `Button`, conteúdo textual (`content`) e anexos.
+- **🛡️ Alerta de Limites antes do Erro:** Validação em tempo real dos limites oficiais da API do Discord — recalculada automaticamente inclusive com os valores simulados.
 
 <!-- Adicione seu print ou GIF em media/preview.png e descomente a linha abaixo -->
 <!-- <div align="center"><img src="./media/preview.png" width="800" alt="Demonstração do Discord UI Live Preview"></div> -->
@@ -60,8 +59,8 @@ A extensão analisa diretamente o seu código de forma 100% estática (sem execu
 
 | Linguagem | Extensões | Bibliotecas / Formatos Reconhecidos |
 | :--- | :--- | :--- |
-| **TypeScript / JavaScript** | `.ts`, `.tsx`, `.js`, `.jsx` | `discord.js` (`EmbedBuilder`, `ContainerBuilder`, `TextDisplayBuilder`, `SeparatorBuilder`, `FileBuilder`, `ActionRowBuilder`, `ButtonBuilder`, `AttachmentBuilder`) e objetos literais |
-| **Python** | `.py` | `discord.py`, `py-cord`, `nextcord` (`Embed`, `add_field`, `set_footer`, `ui.Container`, `ui.TextDisplay`, `ui.Separator`, `ui.Section`, `ui.ActionRow`, `ui.Button`, `@ui.button`, `File` e `dict`) |
+| **TypeScript / JavaScript** | `.ts`, `.tsx`, `.js`, `.jsx` | `discord.js` (`EmbedBuilder`, `ContainerBuilder`, `TextDisplayBuilder`, `SeparatorBuilder`, `FileBuilder`, `ActionRowBuilder`, `ButtonBuilder`, `AttachmentBuilder`), constantes locais e objetos literais |
+| **Python** | `.py` | `discord.py`, `py-cord`, `nextcord` (`Embed`, `add_field`, `set_footer`, `ui.Container`, `ui.TextDisplay`, `ui.Separator`, `ui.Section`, `ui.ActionRow`, `ui.Button`, `@ui.button`, `File`, constantes locais, concatenação implícita multilinha e `dict`) |
 | **Go** | `.go` | `discordgo` (`MessageEmbed`, `MessageSend`, `ActionsRow`, `Button`, `ComponentEmoji`) |
 | **C#** | `.cs` | `Discord.Net` (`EmbedBuilder.With*`, `ButtonBuilder.With*`, `ComponentBuilder`) |
 | **Java** | `.java` | `JDA` (`EmbedBuilder.set*`, `addField`, `Button.primary/secondary/success/danger/link`) |
@@ -93,34 +92,39 @@ code --install-extension thekallum.embed-ui-preview
 
 ### Modo 1 — Preview individual de um Embed (CodeLens)
 1. Abra qualquer arquivo suportado (`.ts`, `.js`, `.py`, `.go`, `.cs`, `.java`, `.json`, etc.).
-2. Clique no botão **`Preview individual`** exibido automaticamente logo acima da definição do Embed ou Component no editor.
-3. O painel abre focado somente naquele bloco — edite à vontade e clique em **`Ver todos`** quando quiser voltar à visão completa do arquivo.
+2. Clique no ícone de **Preview individual** exibido discretamente acima da definição do Embed ou Component no editor (passe o mouse para ver o nome do bloco no tooltip).
+3. O painel abre focado somente naquele bloco e o simulador exibe apenas as variáveis usadas por ele — clique em **`Ver todos`** quando quiser voltar à visão completa do arquivo.
 
 ### Modo 2 — Lista completa do arquivo e múltiplos arquivos
 1. Clique no ícone de **Abrir Live Preview** no canto superior direito do editor (ou pressione `Ctrl+Shift+P` e execute **`Discord UI: Abrir Live Preview`**).
-2. Cada Embed ou Component encontrado aparece em um card identificado com o número da linha no código.
+2. Cada Embed ou Component aparece em um card identificado com o número da linha no código.
 3. Clique no badge **`arquivo:linha`** para ir direto àquela linha no editor ou em **`Focar`** para isolar apenas aquele card.
 
 > [!TIP]
-> Trabalhando com vários painéis ao mesmo tempo? Clique no botão **`+`** na barra de abas do preview para selecionar múltiplos arquivos do seu workspace e alterne entre as abas individuais ou a visão **`Todos`**.
+> Trabalhando com vários painéis ao mesmo tempo? Clique no botão **`Adicionar`** na barra de abas para selecionar múltiplos arquivos do seu workspace e alterne entre as abas individuais ou a visão **`Todos`**.
 
 ---
 
-## 🧪 Simulador de Variáveis e Placeholders
+## 🧪 Simulador de Variáveis e Layout Flexível
 
-Quando o seu código usa variáveis dinâmicas (como `${ticketId}`, `f"{usuario.mention}"` ou uma cor dinâmica `cor_status`), a extensão resolve automaticamente constantes locais declaradas no mesmo arquivo e transforma o que for dinâmico em **badges clicáveis** dentro do preview:
+Constantes declaradas no mesmo arquivo (como `const MAX_ALERTAS = 3` ou `NOME_BOT = "Suporte"`) e strings multilinha entre parênteses são resolvidas automaticamente. Para dados dinâmicos vindos de banco de dados, eventos ou APIs:
 
-1. **Clique direto no embed:** clique sobre qualquer badge `{variavel}` dentro do preview para abrir o simulador já focado naquele campo.
-2. **Preenchimento em 1 clique:** abra a gaveta **`{x}`** na barra superior e clique em **Preencher exemplos** para gerar valores realistas (menções, IDs, datas, URLs, cores hex, notas, etc.).
-3. **Presets no projeto:** clique em **Salvar .json** para gravar seus dados de teste em `.discord-preview.json` na raiz do workspace e reutilizá-los sempre que abrir o projeto.
+1. Clique no ícone **`{ }`** no canto superior direito do preview — ou clique diretamente sobre qualquer badge **`{variavel}`** dentro do embed.
+2. **Escopo automático por contexto:**
+   - **Visão completa (`Ver todos`):** lista todas as variáveis detectadas nos arquivos exibidos e libera o campo para adicionar variáveis personalizadas.
+   - **Visão individual (`Focar` / CodeLens):** filtra automaticamente para mostrar apenas as variáveis usadas pelo embed focado; **Preencher exemplos** e **Limpar** agem somente sobre elas.
+3. Ajuste o workspace como preferir:
+   - **Posição do simulador:** alterne entre **Topo** (horizontal, com rótulos visíveis) e **Esquerda / Direita** (vertical em coluna única, com botões compactos somente com ícones SVG).
+   - **Redimensionamento:** arraste a divisória entre o simulador e o chat para ajustar altura ou largura; dê **duplo clique** na divisória para restaurar o tamanho padrão.
+4. Clique em **Salvar .json** para gravar um preset compartilhável em `.discord-preview.json` na raiz do projeto:
 
 ```json
 {
   "variables": {
     "ticketId": "1042",
+    "topico": "Configuração do Servidor",
     "usuario.mention": "@Kallum",
-    "corStatus": "#57f287",
-    "statusTicket": "🟢 Em atendimento"
+    "corStatus": "#57f287"
   }
 }
 ```
@@ -131,33 +135,33 @@ Quando o seu código usa variáveis dinâmicas (como `${ticketId}`, `f"{usuario.
 
 | Controle | Onde fica | Ação |
 | :--- | :--- | :--- |
-| **`Preview individual`** | Acima do código (CodeLens) | Abre o preview isolando apenas aquele Embed ou Component específico. |
-| **Botão `{x}`** | Barra superior | Abre/fecha a gaveta do **Simulador de Variáveis** (com auto-preenchimento e presets `.json`). |
-| **Badge `{variavel}`** | Dentro do Embed / Component | Clique direto no placeholder para preencher o valor simulado daquela variável. |
+| **Ícone `$(open-preview)`** | Acima do código (CodeLens) | Abre o preview isolando apenas aquele Embed ou Component específico (tooltip mostra o título). |
+| **Ícone `{ }`** | Canto superior direito | Abre ou recolhe o **Simulador de Variáveis** (exibe um ponto roxo quando há placeholders detectados no contexto atual). |
+| **Ícone `@`** | Canto superior direito | Ativa ou desativa a simulação de **destaque de menção** (faixa lateral amarela). |
+| **Ícone Sol / Lua** | Canto superior direito | Alterna o preview entre o **modo escuro** e o **modo claro** do Discord. |
+| **Esquerda / Direita / Topo** | Cabeçalho do simulador | Muda o simulador entre layout horizontal (topo) e lateral vertical (campos empilhados e botões compactos). |
+| **Divisória arrastável** | Borda do simulador | Arraste para redimensionar altura/largura; duplo clique restaura o tamanho padrão. |
+| **Preencher / Limpar / .json** | Barra do simulador | Gera exemplos realistas, limpa os campos do escopo atual ou salva/carrega presets em `.discord-preview.json`. |
 | **Badge `arquivo:linha`** | Cabeçalho de cada card | Abre o arquivo e move o cursor diretamente para a linha onde o bloco foi definido. |
-| **Botão `Focar` / `Ver todos`** | Card / Barra de foco | Alterna entre a visualização individual de um bloco e a lista completa do arquivo. |
-| **Barra de filtro** | Topo da lista do arquivo | Filtra rapidamente os blocos por título, nome de variável ou número da linha. |
-| **☀️ / 🌙** | Barra superior | Alterna o preview entre o **modo escuro** e o **modo claro** do Discord. |
-| **`@`** | Barra superior | Ativa ou desativa a simulação de **destaque de menção** (faixa lateral amarela). |
-| **`+`** | Barra de abas | Abre um seletor rápido para adicionar múltiplos arquivos do workspace ao preview. |
-| **Aba `Todos`** | Barra de abas | Exibe todos os arquivos monitorados em um único feed contínuo. |
-| **Duplo clique na aba / `×`** | Barra de abas | Duplo clique abre o arquivo no editor; `×` remove o arquivo do preview. |
+| **Botão `Focar` / `Ver todos`** | Card / Barra de foco | Alterna entre o preview individual (com filtro automático de variáveis) e a listagem completa do arquivo. |
+| **Barra de filtro** | Topo da lista do arquivo | Filtra blocos por título, nome de variável, texto ou linha em arquivos grandes. |
+| **Abas / `Todos` / `Adicionar`** | Barra de abas | Monitora vários arquivos simultaneamente; duplo clique na aba abre o arquivo no editor. |
 
 ---
 
-## 🧩 Exemplos de Embeds
+## 🧩 Exemplos Suportados
 
-Clique em qualquer linguagem abaixo para expandir um exemplo pronto para testar na extensão:
+Clique na linguagem desejada abaixo para expandir o exemplo:
 
 <details>
-<summary><strong>🟦 TypeScript / JavaScript (<code>discord.js</code>) — Embed, Botões, Variáveis e Anexo</strong></summary>
+<summary><strong>1. TypeScript / JavaScript (<code>discord.js</code>) — Constantes, Placeholders, Botões e Anexo</strong></summary>
 
 ```ts
 const NOME_BOT = 'Discord UI Bot';
 const MAX_ALERTAS = 3;
 
 const embedTicket = new EmbedBuilder()
-  .setAuthor({ name: `${NOME_BOT} • Central de Tickets` })
+  .setAuthor({ name: `${NOME_BOT} • Central de Tickets`, iconURL: avatarUrl })
   .setTitle(`🎫 Ticket #${ticketId} — ${topico}`)
   .setColor(corStatus)
   .setDescription(
@@ -174,8 +178,9 @@ const embedTicket = new EmbedBuilder()
   .setTimestamp();
 
 const botoes = new ActionRowBuilder().addComponents(
-  new ButtonBuilder().setEmoji('✅').setLabel('Assumir').setStyle(ButtonStyle.Success).setCustomId('claim'),
-  new ButtonBuilder().setEmoji('🔒').setLabel(`Fechar #${ticketId}`).setStyle(ButtonStyle.Danger).setCustomId('close')
+  new ButtonBuilder().setEmoji('✅').setLabel('Assumir').setStyle(ButtonStyle.Success).setCustomId('claim_ticket'),
+  new ButtonBuilder().setEmoji('🔒').setLabel(`Fechar #${ticketId}`).setStyle(ButtonStyle.Danger).setCustomId('close_ticket'),
+  new ButtonBuilder().setEmoji('📄').setLabel('Ver Logs').setStyle(ButtonStyle.Link).setURL(linkLog)
 );
 
 const mensagem = {
@@ -189,7 +194,7 @@ const mensagem = {
 </details>
 
 <details>
-<summary><strong>🐍 Python (<code>discord.py</code> / <code>py-cord</code> / <code>nextcord</code>) — Embeds, f-strings e Components V2</strong></summary>
+<summary><strong>2. Python (<code>discord.py</code> / <code>py-cord</code> / <code>nextcord</code>) — f-strings, Strings Multilinha e Components V2</strong></summary>
 
 ```python
 import discord
@@ -198,10 +203,13 @@ MAX_ALERTAS_IA = 3
 
 embed = discord.Embed(
     title=f"🎫 Ticket #{ticket_id} — {topico}",
-    description=f"Atendimento aberto por {usuario.mention}.\n**Motivo:** {motivo}",
+    description=(
+        f"Atendimento aberto por {usuario.mention}.\n"
+        f"**Motivo:** {motivo}"
+    ),
     color=cor_status,
 )
-embed.add_field(name="Usuário", value=f"{usuario.mention}\n(`{usuario.id}`)", inline=True)
+embed.add_field(name="Usuário", value=f"{usuario.mention} (`{usuario.id}`)", inline=True)
 embed.add_field(name="Alertas", value=f"`{alertas}/{MAX_ALERTAS_IA}`", inline=True)
 embed.add_field(name="Responsável", value=staff_nome, inline=True)
 embed.set_footer(text=f"Última atualização: {atualizado_em}")
@@ -211,124 +219,132 @@ container = discord.ui.Container(
     discord.ui.Separator(divider=True),
     discord.ui.ActionRow(
         discord.ui.Button(label="Abrir Ticket", style=discord.ButtonStyle.success, emoji="📩"),
-        discord.ui.Button(label="Documentação", url="https://discord.com"),
+        discord.ui.Button(label="Documentação", url="[https://discord.com](https://discord.com)"),
     ),
-    accent_color=0x9B59B6,
+    accent_color=0x8B5CF6,
 )
 ```
 
 </details>
 
 <details>
-<summary><strong>🐹 Go (<code>discordgo</code>) — <code>MessageSend</code>, <code>MessageEmbed</code> e <code>ActionsRow</code></strong></summary>
+<summary><strong>3. Go (<code>discordgo</code>) — <code>MessageSend</code>, <code>MessageEmbed</code> e <code>ActionsRow</code></strong></summary>
 
 ```go
-const BotName = "Discord UI Bot"
+package commands
 
-embed := &discordgo.MessageEmbed{
-	Title:       "🚀 Deploy Concluído",
-	Description: "A nova versão foi publicada com sucesso em produção.",
-	Color:       0x57F287,
-	Author: &discordgo.MessageEmbedAuthor{
-		Name: BotName,
-	},
-	Fields: []*discordgo.MessageEmbedField{
-		{Name: "Versão", Value: versaoAtual, Inline: true},
-		{Name: "Ambiente", Value: "Produção", Inline: true},
-		{Name: "Responsável", Value: autorDeploy, Inline: true},
-	},
-	Footer: &discordgo.MessageEmbedFooter{
-		Text: "Pipeline CI/CD",
-	},
-}
+import "[github.com/bwmarrin/discordgo](https://github.com/bwmarrin/discordgo)"
 
-msg := &discordgo.MessageSend{
-	Content: "@devops Deploy finalizado!",
-	Embed:   embed,
-	Components: []discordgo.MessageComponent{
-		discordgo.ActionsRow{
-			Components: []discordgo.MessageComponent{
-				discordgo.Button{
-					Label:    "Ver Logs",
-					Style:    discordgo.PrimaryButton,
-					CustomID: "view_logs",
-					Emoji:    &discordgo.ComponentEmoji{Name: "📄"},
-				},
-				discordgo.Button{
-					Label: "Abrir Release",
-					Style: discordgo.LinkButton,
-					URL:   "https://github.com/thekallum/discord-ui-preview/releases",
+const serverName = "Suporte Oficial"
+
+func BuildTicketMessage(ticketID string, usuario string) *discordgo.MessageSend {
+	embed := &discordgo.MessageEmbed{
+		Title:       "🎫 Novo Atendimento",
+		Description: "Solicitação recebida em " + serverName,
+		Color:       0x5865F2,
+		Fields: []*discordgo.MessageEmbedField{
+			{Name: "Ticket", Value: ticketID, Inline: true},
+			{Name: "Usuário", Value: usuario, Inline: true},
+			{Name: "Status", Value: "🟢 Aberto", Inline: true},
+		},
+		Footer: &discordgo.MessageEmbedFooter{
+			Text: "Atendimento em tempo real",
+		},
+	}
+
+	return &discordgo.MessageSend{
+		Content: "@equipe Novo ticket aguardando resposta!",
+		Embeds:  []*discordgo.MessageEmbed{embed},
+		Components: []discordgo.MessageComponent{
+			discordgo.ActionsRow{
+				Components: []discordgo.MessageComponent{
+					discordgo.Button{
+						Label:    "Assumir",
+						Style:    discordgo.SuccessButton,
+						CustomID: "ticket_claim",
+						Emoji:    &discordgo.ComponentEmoji{Name: "✅"},
+					},
+					discordgo.Button{
+						Label:    "Encerrar",
+						Style:    discordgo.DangerButton,
+						CustomID: "ticket_close",
+						Emoji:    &discordgo.ComponentEmoji{Name: "🔒"},
+					},
 				},
 			},
 		},
-	},
+	}
 }
 ```
 
 </details>
 
 <details>
-<summary><strong>🟣 C# (<code>Discord.Net</code>) — <code>EmbedBuilder</code> e <code>ComponentBuilder</code></strong></summary>
+<summary><strong>4. C# (<code>Discord.Net</code>) — <code>EmbedBuilder</code>, Strings Interpoladas e <code>ComponentBuilder</code></strong></summary>
 
 ```csharp
-const string NomeSistema = "Painel de Moderação";
+using Discord;
+
+const string botNome = "Discord UI Bot";
 
 var embed = new EmbedBuilder()
-    .WithAuthor(NomeSistema)
-    .WithTitle($"🛡️ Alerta Registrado (#{alertaId})")
-    .WithColor(0xED4245)
-    .WithDescription($"O usuário **{usuarioNome}** recebeu um novo alerta.\n**Motivo:** {motivo}")
-    .AddField("Moderador", staffNome, inline: true)
-    .AddField("Total de Alertas", $"{qtdAlertas}/3", inline: true)
-    .WithFooter("Sistema Automático")
+    .WithTitle($"✅ Pedido #{pedidoId} Confirmado")
+    .WithDescription($"Obrigado pela compra, {usuarioMention}!\nPlano ativo: **{planoNome}**")
+    .WithColor(0x57F287)
+    .AddField("Valor", valorTotal, inline: true)
+    .AddField("Status", "🟢 Aprovado", inline: true)
+    .WithFooter($"{botNome} • Pagamentos")
     .WithCurrentTimestamp();
 
 var components = new ComponentBuilder()
-    .WithButton("Revisar Caso", "review_case", ButtonStyle.Primary)
-    .WithButton("Remover Alerta", "remove_warn", ButtonStyle.Danger);
+    .WithButton("Ativar Licença", "activate_key", ButtonStyle.Success)
+    .WithButton("Suporte", style: ButtonStyle.Link, url: "[https://discord.com](https://discord.com)");
 ```
 
 </details>
 
 <details>
-<summary><strong>☕ Java (<code>JDA</code>) — <code>EmbedBuilder</code> e <code>Button</code></strong></summary>
+<summary><strong>5. Java (<code>JDA</code>) — <code>EmbedBuilder</code> e <code>Button</code></strong></summary>
 
 ```java
-final String nomeLoja = "Loja Oficial";
+import net.dv8tion.jda.api.EmbedBuilder;
+import net.dv8tion.jda.api.interactions.components.buttons.Button;
+import java.awt.Color;
+
+final String sistema = "Painel de Moderação";
 
 EmbedBuilder embed = new EmbedBuilder()
-    .setAuthor(nomeLoja)
-    .setTitle("🛒 Pedido Confirmado #" + pedidoId)
-    .setColor(0x5865F2)
-    .setDescription("Obrigado pela compra, **" + clienteNome + "**!\nSeu produto já está liberado.")
-    .addField("Plano", planoSelecionado, true)
-    .addField("Valor", valorTotal, true)
-    .setFooter("Atendimento 24h");
+    .setTitle("🛡️ Aviso de Moderação")
+    .setDescription("Registro aplicado pelo " + sistema)
+    .setColor(Color.decode("#ED4245"))
+    .addField("Usuário", usuarioNome, true)
+    .addField("Motivo", motivo, true)
+    .setFooter("Executado por " + staffNome);
 
-Button btnAtivar = Button.success("activate_key", "Ativar Licença");
-Button btnSuporte = Button.link("https://discord.com", "Falar com Suporte");
+Button btnRecorrer = Button.primary("appeal_warn", "Solicitar Revisão");
+Button btnRegras = Button.link("[https://discord.com/guidelines](https://discord.com/guidelines)", "Ver Regras");
 ```
 
 </details>
 
 <details>
-<summary><strong>📦 JSON / JSONC — Components V2 (Container, TextDisplay, Separator e Section)</strong></summary>
+<summary><strong>6. Components V2 (<code>JSON</code> / <code>JSONC</code>) — Container, Section e Placeholders</strong></summary>
 
 ```jsonc
 {
-  // Container principal (Components V2)
+  // Container principal (type 17) com suporte a placeholders simuláveis
   "type": 17,
-  "accent_color": 10181046,
+  "accent_color": 9133302,
   "components": [
     {
       "type": 10,
-      "content": "## Central de Atendimento\nSelecione uma opção abaixo para abrir seu ticket.\n-# Horário: 09h às 18h"
+      "content": "## Central de Atendimento\nOlá {usuario.mention}, selecione uma opção abaixo para abrir seu ticket.\n-# Horário: 09h às 18h (UTC-3)"
     },
     { "type": 14, "divider": true, "spacing": 1 },
     {
       "type": 9,
       "components": [
-        { "type": 10, "content": "**Suporte Técnico**\nDúvidas sobre infraestrutura ou deploy." }
+        { "type": 10, "content": "**Suporte Técnico**\nDúvidas sobre infraestrutura, deploy ou integrações." }
       ],
       "accessory": {
         "type": 2,
@@ -347,7 +363,7 @@ Button btnSuporte = Button.link("https://discord.com", "Falar com Suporte");
 
 ## 🛡️ Validações Automáticas da API
 
-Enquanto você edita (ou simula valores nas variáveis), a extensão alerta no topo do painel caso alguma regra oficial do Discord seja violada:
+Enquanto você edita (ou preenche variáveis simuladas), a extensão alerta no topo do painel caso alguma regra oficial do Discord seja violada:
 
 | Regra Verificada | Limite da API do Discord |
 | :--- | :--- |
@@ -367,15 +383,16 @@ Enquanto você edita (ou simula valores nas variáveis), a extensão alerta no t
 ### 🔒 A extensão executa o meu código para gerar o preview?
 **Não.** Todo o reconhecimento é feito por análise estática do código-fonte. Nenhum trecho do seu projeto é executado e nenhuma credencial ou token de bot é acessado.
 
-### 🧪 Como simulo variáveis que vêm de banco de dados ou parâmetros de função?
-Clique em **`{x}`** na barra superior do preview (ou clique direto em qualquer badge `{variavel}` dentro do embed) para preencher os valores simulados. Você pode usar **Preencher exemplos** para popular tudo em um clique ou salvar um preset em `.discord-preview.json`.
+### 🧪 Como simulo variáveis dinâmicas ou cores vindas de variáveis?
+Clique no ícone **`{ }`** no topo do painel ou clique direto em qualquer badge `{variavel}` dentro do embed. Para cores dinâmicas (ex.: `.setColor(corStatus)`), basta preencher o campo correspondente com um código hexadecimal como `#57f287` ou `0x57f287`.
 
 ### 🔍 O painel abriu, mas diz que nenhum Embed ou Component foi detectado
 Verifique os pontos abaixo:
-1. O arquivo aberto deve estar em uma das linguagens suportadas (**TypeScript**, **JavaScript**, **JSON/JSONC**, **Python**, **Go**, **C#** ou **Java**) no canto inferior direito do VS Code.
+1. O arquivo aberto deve estar em uma das linguagens suportadas (**TypeScript**, **JavaScript**, **TSX/JSX**, **JSON/JSONC**, **Python**, **Go**, **C#** ou **Java**) no canto inferior direito do VS Code.
 2. Em arquivos `.json`, garanta que a sintaxe esteja válida.
+3. Estruturas retornadas dinamicamente de outros arquivos ou bibliotecas externas ainda não podem ser inferidas entre múltiplos módulos.
 
-### 🎯 O botão `Preview individual` (CodeLens) não está aparecendo acima do código
+### 🎯 O ícone de preview individual (CodeLens) não aparece acima do código
 Confirme nas configurações do VS Code (`Ctrl+,`) se a opção **`Editor: Code Lens`** (`editor.codeLens`) está habilitada.
 
 ### ⚠️ Por que apareceu um aviso sobre `IS_COMPONENTS_V2` e embeds legados?

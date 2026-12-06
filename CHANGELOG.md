@@ -7,12 +7,24 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-06
+
+### Adicionado
+- **Escopo inteligente no Simulador de Variáveis:** o painel agora distingue automaticamente o modo de visualização — na lista completa exibe todas as variáveis detectadas (e o campo para variáveis personalizadas), enquanto no modo individual/focado exibe apenas as variáveis utilizadas por aquele bloco específico, aplicando **Preencher exemplos** e **Limpar** somente a elas.
+
+### Corrigido
+- **Concatenação implícita de strings entre parênteses:** expressões multilinha como `("linha 1\n" "linha 2")` (comuns em Python) agora têm os parênteses externos removidos, strings adjacentes unidas e sequências de escape (`\n`, `\t`, aspas) interpretadas corretamente como texto limpo em vez de exibirem o fallback `{...}` literal.
+
 ## [0.7.0] - 2026-12-06
 
 ### Adicionado
 - **Layout flexível e redimensionável no Simulador de Variáveis:** alternância entre encaixe no **Topo** (horizontal), **Esquerda** ou **Direita** (vertical em coluna única com os campos empilhados), divisória arrastável para ajustar altura/largura (duplo clique restaura o tamanho padrão) e persistência automática de tema, posição e dimensões via `vscode.setState`.
 - **Padronização de iconografia SVG:** inclusão de ícones SVG minimalistas em todos os botões da interface (ações do simulador, posição de encaixe, barra de abas, navegação de linha, foco e remoção de itens).
 - **Modo compacto responsivo nas laterais:** ocultação automática dos rótulos de texto nos botões de encaixe e de ação do simulador quando acoplado à esquerda ou à direita, mantendo tooltips explicativos.
+
+### Alterado
+- **Controles do canto superior direito:** botões de Simulador de Variáveis (com indicador discreto de variáveis detectadas), Destaque de Menção e Modo Claro/Escuro simplificados para exibição apenas com ícone SVG, sem texto.
+- **CodeLens e barra de foco individual:** o atalho acima de cada bloco no editor exibe apenas o ícone `$(open-preview)` (com o nome do embed no tooltip), e o selo textual `INDIVIDUAL` no painel foi substituído pelo ícone SVG correspondente.
 
 ## [0.6.0] - 2026-12-06
 
@@ -63,7 +75,8 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/lang/pt-BR/).
 - **Controles rápidos na barra superior:** alternância entre modo claro/escuro (ícone Sol/Lua) e simulação de destaque de menção (`@`).
 - **Validação em tempo real da API do Discord:** alertas automáticos para limites de caracteres em embeds (título, descrição, fields e soma total de 6000), limite de 10 embeds por mensagem, limite de 5 botões por `ActionRow` e conflito entre `IS_COMPONENTS_V2` e embeds legados.
 
-[Unreleased]: https://github.com/thekallum/discord-ui-preview/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/thekallum/discord-ui-preview/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/thekallum/discord-ui-preview/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/thekallum/discord-ui-preview/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/thekallum/discord-ui-preview/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/thekallum/discord-ui-preview/compare/v0.4.0...v0.5.0
