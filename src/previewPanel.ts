@@ -1258,7 +1258,7 @@ export class PreviewPanel {
 
       <div class="var-grid" id="varGrid"></div>
 
-      <div class="var-add-row">
+      <div class="var-add-row" id="varAddRow">
         <input class="var-input" id="newVarKey" type="text" placeholder="Nova variável (ex.: user.name)" />
         <input class="var-input" id="newVarVal" type="text" placeholder="Valor simulado (ex.: Kallum)" />
         <button class="mini-btn" id="addCustomVarBtn" title="Adicionar variável personalizada">
@@ -1313,6 +1313,7 @@ export class PreviewPanel {
     const dockSwitchEl = document.getElementById('dockSwitch');
     const varDrawerSubEl = document.getElementById('varDrawerSub');
     const varGridEl = document.getElementById('varGrid');
+    const varAddRowEl = document.getElementById('varAddRow');
     const autoFillBtn = document.getElementById('autoFillBtn');
     const clearVarsBtn = document.getElementById('clearVarsBtn');
     const savePresetBtn = document.getElementById('savePresetBtn');
@@ -1620,36 +1621,65 @@ export class PreviewPanel {
       return [files.find((f) => f.uri === workspaceState.activeUri) || files[0]];
     }
 
+    function getFocusedMessage(targetFiles) {
+      if (viewMode !== 'single' || targetFiles.length !== 1 || !workspaceState.focusedMessageId) {
+        return null;
+      }
+      return (targetFiles[0].preview.messages || []).find(
+        (m) => m.id === workspaceState.focusedMessageId
+      ) || null;
+    }
+
     function getVisiblePlaceholderKeys() {
+      const targetFiles = getTargetFiles();
+      const focusedMsg = getFocusedMessage(targetFiles);
+
+      if (focusedMsg) {
+        const detected = Array.isArray(focusedMsg.placeholders) ? focusedMsg.placeholders : [];
+        return {
+          isFocused: true,
+          detected,
+          all: detected,
+        };
+      }
+
       const detected = new Set();
-      for (const file of getTargetFiles()) {
+      for (const file of targetFiles) {
         for (const p of file.preview.placeholders || []) detected.add(p);
       }
-      const custom = Object.keys(localVariables).filter((k) => !detected.has(k) && localVariables[k] !== undefined);
+      const custom = Object.keys(localVariables).filter(
+        (k) => !detected.has(k) && localVariables[k] !== undefined
+      );
       return {
+        isFocused: false,
         detected: Array.from(detected),
         all: [...Array.from(detected), ...custom],
       };
     }
 
     function updateVarToggleStyle() {
-      const { detected, all } = getVisiblePlaceholderKeys();
+      const { isFocused, detected, all } = getVisiblePlaceholderKeys();
       const filledCount = all.filter((k) => localVariables[k] && localVariables[k].trim() !== '').length;
 
       varIndicatorEl.style.display = all.length > 0 ? 'block' : 'none';
       varToggleBtn.classList.toggle('var-active', isVarDrawerOpen || filledCount > 0);
       varToggleBtn.title = all.length > 0
-        ? 'Simulador de Variáveis (' + filledCount + '/' + all.length + ' preenchidas)'
-        : 'Simulador de Variáveis e Placeholders';
-      varDrawerSubEl.textContent = detected.length + ' detectada(s) • ' + filledCount + ' preenchida(s)';
+        ? 'Simulador de Variáveis (' + filledCount + '/' + all.length + (isFocused ? ' neste bloco)' : ' preenchidas)')
+        : (isFocused ? 'Este embed não utiliza variáveis dinâmicas' : 'Simulador de Variáveis e Placeholders');
+      varDrawerSubEl.textContent =
+        detected.length + (isFocused ? ' neste bloco' : ' detectada(s)') + ' • ' + filledCount + ' preenchida(s)';
+      clearVarsBtn.title = isFocused
+        ? 'Limpa os valores das variáveis deste bloco'
+        : 'Limpa todos os valores simulados';
       loadPresetBtn.style.display = workspaceState.hasPresetFile ? 'inline-flex' : 'none';
+      varAddRowEl.style.display = isFocused ? 'none' : 'flex';
     }
 
     function renderVarDrawer(force) {
-      const { detected, all } = getVisiblePlaceholderKeys();
+      const { isFocused, detected, all } = getVisiblePlaceholderKeys();
       updateVarToggleStyle();
 
-      const signature = all.join('||');
+      const signature = (isFocused ? 'focused:' : 'all:') + all.join('||');
       if (!force && signature === lastVarSignature) {
         varGridEl.querySelectorAll('.var-input').forEach((inp) => {
           if (document.activeElement === inp) return;
@@ -1661,7 +1691,9 @@ export class PreviewPanel {
 
       lastVarSignature = signature;
       if (!all.length) {
-        varGridEl.innerHTML = '<div class="var-empty">Nenhum placeholder detectado neste arquivo. Você pode adicionar variáveis personalizadas abaixo.</div>';
+        varGridEl.innerHTML = isFocused
+          ? '<div class="var-empty">Este embed não utiliza variáveis dinâmicas.</div>'
+          : '<div class="var-empty">Nenhum placeholder detectado neste arquivo. Você pode adicionar variáveis personalizadas abaixo.</div>';
         return;
       }
 
@@ -1715,7 +1747,14 @@ export class PreviewPanel {
     });
 
     clearVarsBtn.addEventListener('click', () => {
-      localVariables = {};
+      const { isFocused, all } = getVisiblePlaceholderKeys();
+      if (isFocused) {
+        for (const key of all) {
+          delete localVariables[key];
+        }
+      } else {
+        localVariables = {};
+      }
       renderVarDrawer(true);
       pushVariablesToHost(true);
     });
@@ -1753,7 +1792,7 @@ export class PreviewPanel {
       if (target) {
         target.focus();
         target.select();
-      } else {
+      } else if (varAddRowEl.style.display !== 'none') {
         newVarKeyEl.value = varKey;
         newVarValEl.focus();
       }

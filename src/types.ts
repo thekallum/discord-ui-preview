@@ -10,12 +10,46 @@ export interface DiscordEmbed {
   description?: string;
   url?: string;
   color?: number | string;
-  timestamp?: string;
-  author?: { name: string; icon_url?: string };
-  footer?: { text: string; icon_url?: string };
-  thumbnail?: { url: string };
-  image?: { url: string };
+  timestamp?: string | boolean;
+  author?: {
+    name: string;
+    icon_url?: string;
+    url?: string;
+  };
+  footer?: {
+    text: string;
+    icon_url?: string;
+  };
+  thumbnail?: {
+    url: string;
+  };
+  image?: {
+    url: string;
+  };
   fields?: DiscordEmbedField[];
+}
+
+export interface DiscordComponent {
+  type: number;
+  style?: number;
+  label?: string;
+  emoji?: string | { name?: string; id?: string; animated?: boolean };
+  custom_id?: string;
+  url?: string;
+  disabled?: boolean;
+  content?: string;
+  divider?: boolean;
+  spacing?: number;
+  accent_color?: number | string;
+  spoiler?: boolean;
+  media?: {
+    url: string;
+  };
+  file?: {
+    url: string;
+  };
+  components?: DiscordComponent[];
+  accessory?: DiscordComponent;
 }
 
 export interface DiscordAttachment {
@@ -23,33 +57,6 @@ export interface DiscordAttachment {
   url?: string;
   size?: string;
   spoiler?: boolean;
-}
-
-export interface DiscordComponent {
-  type: number;
-  // Button (type 2)
-  style?: number;
-  label?: string;
-  emoji?: string | { name?: string };
-  custom_id?: string;
-  url?: string;
-  disabled?: boolean;
-  // TextDisplay (type 10)
-  content?: string;
-  // File (type 13)
-  file?: { url: string };
-  // Separator (type 14)
-  divider?: boolean;
-  spacing?: number;
-  // Container (type 17)
-  accent_color?: number | string;
-  spoiler?: boolean;
-  // Section (type 9)
-  accessory?: DiscordComponent;
-  // Thumbnail (type 11)
-  media?: { url: string };
-  // Container / ActionRow / Section children
-  components?: DiscordComponent[];
 }
 
 export interface DiscordMessageBlock {
@@ -60,14 +67,13 @@ export interface DiscordMessageBlock {
   embeds: DiscordEmbed[];
   components: DiscordComponent[];
   files: DiscordAttachment[];
+  placeholders?: string[];
 }
 
 export interface ValidationIssue {
   severity: 'error' | 'warning';
   message: string;
 }
-
-export type VariableMap = Record<string, string>;
 
 export interface ParsedPreview {
   messages: DiscordMessageBlock[];
@@ -76,6 +82,8 @@ export interface ParsedPreview {
   placeholders: string[];
   issues: ValidationIssue[];
 }
+
+export type VariableMap = Record<string, string>;
 
 export interface FilePreviewItem {
   uri: string;

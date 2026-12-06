@@ -65,6 +65,13 @@ export interface ScanOptions {
   backtickRaw?: boolean;
 }
 
+const DEFAULT_SCAN_OPTS: ScanOptions = {
+  slashComments: true,
+  hashComments: true,
+  tripleQuotes: true,
+  backtickRaw: true,
+};
+
 const PLACEHOLDER_REGEX = /\{([^{}\n]{1,80})\}/g;
 
 export function getLineNumber(text: string, index: number): number {
@@ -240,56 +247,134 @@ export function splitTopLevel(text: string, delimiter = ',', opts: ScanOptions =
   return parts;
 }
 
-export function unquoteString(raw: string): string | undefined {
+function unwrapOuterParens(raw: string, opts: ScanOptions): string {
+  let s = raw.trim();
+  while (s.startsWith('(') && s.endsWith(')')) {
+    const closeIdx = findMatchingDelimiter(s, 0, '(', ')', opts);
+    if (closeIdx === s.length - 1) {
+      s = s.slice(1, -1).trim();
+    } else {
+      break;
+    }
+  }
+  return s;
+}
+
+function unescapeText(value: string): string {
+  return value.replace(/\\([nrt"'\\])/g, (_, ch: string) => {
+    if (ch === 'n') return '\n';
+    if (ch === 'r') return '';
+    if (ch === 't') return '\t';
+    return ch;
+  });
+}
+
+function parseAdjacentStrings(raw: string, opts: ScanOptions): string | undefined {
   const s = raw.trim();
   if (!s) return undefined;
 
+  const chunks: string[] = [];
+  let i = 0;
+
+  while (i < s.length) {
+    while (i < s.length && /\s/.test(s[i])) i++;
+    if (i >= s.length) break;
+
+    if (opts.hashComments && s[i] === '#') {
+      const nl = s.indexOf('\n', i);
+      if (nl === -1) break;
+      i = nl + 1;
+      continue;
+    }
+    if (opts.slashComments && s[i] === '/' && s[i + 1] === '/') {
+      const nl = s.indexOf('\n', i);
+      if (nl === -1) break;
+      i = nl + 1;
+      continue;
+    }
+    if (opts.slashComments && s[i] === '/' && s[i + 1] === '*') {
+      const end = s.indexOf('*/', i + 2);
+      if (end === -1) return undefined;
+      i = end + 2;
+      continue;
+    }
+
+    const prefixMatch = s.slice(i).match(/^(?:[fFrRuUbB]{1,2}|\$@|@\$|\$|@)(?=['"])/);
+    const prefix = prefixMatch ? prefixMatch[0] : '';
+    const isRawString = /[rR]/.test(prefix);
+    const quoteStart = i + prefix.length;
+
+    if (
+      opts.tripleQuotes &&
+      (s.startsWith('"""', quoteStart) || s.startsWith("'''", quoteStart))
+    ) {
+      const triple = s.slice(quoteStart, quoteStart + 3);
+      let j = quoteStart + 3;
+      let closed = false;
+      while (j < s.length) {
+        if (s[j] === '\\') {
+          j += 2;
+          continue;
+        }
+        if (s.startsWith(triple, j)) {
+          const inner = s.slice(quoteStart + 3, j);
+          chunks.push(isRawString ? inner : unescapeText(inner));
+          i = j + 3;
+          closed = true;
+          break;
+        }
+        j++;
+      }
+      if (!closed) return undefined;
+      continue;
+    }
+
+    const quote = s[quoteStart];
+    if (quote === '"' || quote === "'" || (opts.backtickRaw && quote === '`')) {
+      let j = quoteStart + 1;
+      let closed = false;
+      while (j < s.length) {
+        if (s[j] === '\\' && quote !== '`') {
+          j += 2;
+          continue;
+        }
+        if (s[j] === quote) {
+          const inner = s.slice(quoteStart + 1, j);
+          chunks.push(quote === '`' || isRawString ? inner : unescapeText(inner));
+          i = j + 1;
+          closed = true;
+          break;
+        }
+        j++;
+      }
+      if (!closed) return undefined;
+      continue;
+    }
+
+    return undefined;
+  }
+
+  return chunks.length > 0 ? chunks.join('') : undefined;
+}
+
+export function unquoteString(
+  raw: string,
+  opts: ScanOptions = DEFAULT_SCAN_OPTS
+): string | undefined {
+  const s = unwrapOuterParens(raw, opts);
+  if (!s) return undefined;
+
   if (s.includes('+')) {
-    const pieces = splitTopLevel(s, '+', {
-      slashComments: true,
-      hashComments: true,
-      tripleQuotes: true,
-      backtickRaw: true,
-    });
+    const pieces = splitTopLevel(s, '+', opts);
     if (pieces.length > 1) {
-      const resolved = pieces.map((p) => unquoteString(p));
+      const resolved = pieces.map((p) => unquoteString(p, opts));
       if (resolved.every((r): r is string => typeof r === 'string')) {
         return resolved.join('');
       }
     }
   }
 
-  const cleaned = s.replace(/^(?:[fFrRuUbB]{1,2}|\$@|@\$|\$|@)(?=['"])/, '');
-
-  if (
-    (cleaned.startsWith('"""') && cleaned.endsWith('"""') && cleaned.length >= 6) ||
-    (cleaned.startsWith("'''") && cleaned.endsWith("'''") && cleaned.length >= 6)
-  ) {
-    return unescapeText(cleaned.slice(3, -3));
-  }
-
-  if (cleaned.startsWith('`') && cleaned.endsWith('`') && cleaned.length >= 2) {
-    return cleaned.slice(1, -1);
-  }
-
-  if (
-    (cleaned.startsWith('"') && cleaned.endsWith('"') && cleaned.length >= 2) ||
-    (cleaned.startsWith("'") && cleaned.endsWith("'") && cleaned.length >= 2)
-  ) {
-    return unescapeText(cleaned.slice(1, -1));
-  }
-
-  return undefined;
-}
-
-function unescapeText(value: string): string {
-  return value
-    .replace(/\\n/g, '\n')
-    .replace(/\\r/g, '')
-    .replace(/\\t/g, '\t')
-    .replace(/\\"/g, '"')
-    .replace(/\\'/g, "'")
-    .replace(/\\\\/g, '\\');
+  return parseAdjacentStrings(s, opts);
 }
 
 export function interpolateKnownConstants(
@@ -309,10 +394,10 @@ export function interpolateKnownConstants(
 export function resolveDynamicText(
   raw: string | undefined,
   constants: Map<string, PrimitiveConst> = new Map(),
-  opts: ScanOptions = { slashComments: true, hashComments: true, tripleQuotes: true, backtickRaw: true }
+  opts: ScanOptions = DEFAULT_SCAN_OPTS
 ): string | undefined {
   if (!raw) return undefined;
-  const s = raw.trim();
+  const s = unwrapOuterParens(raw, opts);
   if (!s || s === 'None' || s === 'null' || s === 'nil' || s === 'undefined') {
     return undefined;
   }
@@ -325,7 +410,7 @@ export function resolveDynamicText(
     }
   }
 
-  const literal = unquoteString(s);
+  const literal = unquoteString(s, opts);
   if (literal !== undefined) {
     return interpolateKnownConstants(literal, constants);
   }
@@ -478,41 +563,48 @@ function collectPlaceholdersFromComponent(comp: DiscordComponent, target: Set<st
   }
 }
 
-export function extractPlaceholdersFromMessages(messages: DiscordMessageBlock[]): string[] {
+export function extractPlaceholdersFromMessage(msg: DiscordMessageBlock): string[] {
   const found = new Set<string>();
 
-  for (const msg of messages) {
-    extractPlaceholdersFromText(msg.content, found);
+  extractPlaceholdersFromText(msg.content, found);
 
-    for (const embed of msg.embeds) {
-      extractPlaceholdersFromText(embed.title, found);
-      extractPlaceholdersFromText(embed.description, found);
-      extractPlaceholdersFromText(embed.url, found);
-      if (typeof embed.color === 'string') extractPlaceholdersFromText(embed.color, found);
-      extractPlaceholdersFromText(embed.author?.name, found);
-      extractPlaceholdersFromText(embed.author?.icon_url, found);
-      extractPlaceholdersFromText(embed.footer?.text, found);
-      extractPlaceholdersFromText(embed.footer?.icon_url, found);
-      extractPlaceholdersFromText(embed.thumbnail?.url, found);
-      extractPlaceholdersFromText(embed.image?.url, found);
-      if (embed.fields) {
-        for (const f of embed.fields) {
-          extractPlaceholdersFromText(f.name, found);
-          extractPlaceholdersFromText(f.value, found);
-        }
+  for (const embed of msg.embeds) {
+    extractPlaceholdersFromText(embed.title, found);
+    extractPlaceholdersFromText(embed.description, found);
+    extractPlaceholdersFromText(embed.url, found);
+    if (typeof embed.color === 'string') extractPlaceholdersFromText(embed.color, found);
+    extractPlaceholdersFromText(embed.author?.name, found);
+    extractPlaceholdersFromText(embed.author?.icon_url, found);
+    extractPlaceholdersFromText(embed.footer?.text, found);
+    extractPlaceholdersFromText(embed.footer?.icon_url, found);
+    extractPlaceholdersFromText(embed.thumbnail?.url, found);
+    extractPlaceholdersFromText(embed.image?.url, found);
+    if (embed.fields) {
+      for (const f of embed.fields) {
+        extractPlaceholdersFromText(f.name, found);
+        extractPlaceholdersFromText(f.value, found);
       }
-    }
-
-    for (const comp of msg.components) {
-      collectPlaceholdersFromComponent(comp, found);
-    }
-
-    for (const file of msg.files) {
-      extractPlaceholdersFromText(file.name, found);
-      extractPlaceholdersFromText(file.url, found);
     }
   }
 
+  for (const comp of msg.components) {
+    collectPlaceholdersFromComponent(comp, found);
+  }
+
+  for (const file of msg.files) {
+    extractPlaceholdersFromText(file.name, found);
+    extractPlaceholdersFromText(file.url, found);
+  }
+
+  return Array.from(found);
+}
+
+export function extractPlaceholdersFromMessages(messages: DiscordMessageBlock[]): string[] {
+  const found = new Set<string>();
+  for (const msg of messages) {
+    const list = msg.placeholders ?? extractPlaceholdersFromMessage(msg);
+    for (const key of list) found.add(key);
+  }
   return Array.from(found);
 }
 
@@ -589,6 +681,7 @@ export function applyVariablesToPreview(preview: ParsedPreview, variables: Varia
 
   const messages: DiscordMessageBlock[] = preview.messages.map((msg) => ({
     ...msg,
+    placeholders: msg.placeholders,
     label: replacePlaceholders(msg.label, variables) ?? msg.label,
     content: replacePlaceholders(msg.content, variables),
     embeds: msg.embeds.map((e) => applyVariablesToEmbed(e, variables)),
@@ -610,7 +703,12 @@ export function applyVariablesToPreview(preview: ParsedPreview, variables: Varia
 }
 
 export function finalizePreview(messages: DiscordMessageBlock[]): ParsedPreview {
-  const sorted = [...messages].sort((a, b) => a.line - b.line);
+  const sorted = [...messages]
+    .sort((a, b) => a.line - b.line)
+    .map((msg) => ({
+      ...msg,
+      placeholders: extractPlaceholdersFromMessage(msg),
+    }));
   const embeds = sorted.flatMap((m) => m.embeds);
   const components = sorted.flatMap((m) => m.components);
   const placeholders = extractPlaceholdersFromMessages(sorted);
