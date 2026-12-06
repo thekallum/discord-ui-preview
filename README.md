@@ -41,7 +41,7 @@ O **Discord UI Live Preview** foi criado para acabar com o vai e volta entre o e
 A extensão analisa o seu código de forma **100% estática** (sem executar o bot), resolve constantes locais e strings multilinha automaticamente, transforma expressões dinâmicas em placeholders interativos e renderiza um preview fiel ao cliente desktop atual do Discord ao lado do seu editor.
 
 <div align="center">
-  <img src="./media/live_ui_preview_gif.gif" width="800" alt="Demonstração do Discord UI Live Preview" />
+  <img src="https://i.imgur.com/tXw5cpr.gif" width="800" alt="Demonstração do Discord UI Live Preview" />
 </div>
 
 ### Principais Recursos

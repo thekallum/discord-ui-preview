@@ -9,3 +9,4 @@ package-lock.json
 **/*.map
 **/*.ts
 *.vsix
+media/live_ui_preview_gif.gif
