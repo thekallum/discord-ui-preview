@@ -68,11 +68,15 @@ A extensão analisa o seu código de forma **100% estática** (sem executar o bo
 | **Java** | `.java` | `JDA` (`EmbedBuilder.set*`, `addField`, `Button.primary/secondary/success/danger/link`) |
 | **JSON / JSONC** | `.json`, `.jsonc` | Payloads crus de Embeds, mensagens completas e Components V2 (com ou sem comentários) |
 
+> [!NOTE]
+> Todo o reconhecimento é feito por análise estática no arquivo aberto, sem executar o código do seu bot e sem acessar tokens ou arquivos `.env`. Estruturas importadas dinamicamente de outros módulos podem exigir preenchimento manual no simulador.
+
 ---
 
 ## 📥 Como Instalar
 
-> **Requisito mínimo:** Visual Studio Code **1.90.0** ou superior.
+> [!IMPORTANT]
+> Esta extensão requer o **Visual Studio Code 1.90.0 ou superior** para o funcionamento da IA nativa. Para visualizar o ícone de preview individual acima de cada bloco no código, mantenha a opção `Editor: Code Lens` (`editor.codeLens`) habilitada nas configurações do VS Code.
 
 Escolha a forma mais prática para instalar no seu Visual Studio Code:
 
@@ -105,7 +109,7 @@ code --install-extension thekallum.embed-ui-preview
 3. Clique no badge **`arquivo:linha`** para ir direto àquela linha no editor ou em **`Focar`** para isolar apenas aquele card.
 
 > [!TIP]
-> Trabalhando com vários painéis ao mesmo tempo? Clique no botão **`Adicionar`** na barra de abas para selecionar múltiplos arquivos do seu workspace e alterne entre as abas individuais ou a visão **`Todos`**.
+> Trabalhando com vários painéis ao mesmo tempo? Clique no botão **`Adicionar`** na barra de abas para selecionar múltiplos arquivos do seu workspace e alterne entre as abas individuais ou a visão **`Todos`**. Você também pode clicar diretamente em qualquer badge `{variavel}` dentro do preview para abrir o simulador já focado naquele campo.
 
 ---
 
@@ -115,7 +119,7 @@ Constantes declaradas no mesmo arquivo (como `const MAX_ALERTAS = 3` ou `NOME_BO
 
 1. Clique no ícone **`{ }`** no canto superior direito do preview — ou clique diretamente sobre qualquer badge **`{variavel}`** dentro do embed.
 2. **Preenchimento automático (IA ou Offline):**
-   - **Preencher com IA (ícone de brilhos):** utiliza a API nativa do VS Code (ex.: GitHub Copilot) para gerar valores realistas de acordo com o contexto e idioma do embed, incluindo cores hexadecimais, menções, URLs e IDs válidos. A requisição é cancelável e só roda quando você clica no botão.
+   - **Preencher com IA (ícone de brilhos):** utiliza a API nativa `vscode.lm` do VS Code (ex.: GitHub Copilot) para gerar valores realistas de acordo com o contexto e idioma do embed, incluindo cores hexadecimais, menções, URLs e IDs válidos. A requisição é cancelável e só roda quando você clica no botão.
    - **Preencher exemplos (ícone de raio):** preenchimento local instantâneo e 100% offline, ideal quando não há modelo de IA ativo no VS Code.
 3. **Escopo automático por contexto:**
    - **Visão completa (`Ver todos`):** lista todas as variáveis detectadas nos arquivos exibidos e libera o campo para adicionar variáveis personalizadas.
@@ -135,6 +139,12 @@ Constantes declaradas no mesmo arquivo (como `const MAX_ALERTAS = 3` ou `NOME_BO
   }
 }
 ```
+
+> [!NOTE]
+> O botão **Preencher com IA** é estritamente sob demanda e não exige chave de API própria: ele envia ao modelo de chat configurado no VS Code apenas o resumo estrutural dos blocos visíveis e os nomes das variáveis a preencher.
+
+> [!CAUTION]
+> Nunca salve tokens de bot, senhas, chaves privadas ou dados pessoais reais de usuários no arquivo `.discord-preview.json` caso ele seja versionado no Git. Use apenas dados fictícios ou adicione `.discord-preview.json` ao seu `.gitignore`.
 
 ---
 
@@ -385,15 +395,18 @@ Enquanto você edita (ou preenche variáveis simuladas), a extensão alerta no t
 | **Botões por `ActionRow`** | Máximo de **5 botões** por linha e **80 caracteres** no label |
 | **Conflito Components V2** | Alerta ao misturar `IS_COMPONENTS_V2` com `embeds` legados na mesma mensagem |
 
+> [!WARNING]
+> Mensagens enviadas com **Components V2** (`IS_COMPONENTS_V2` — `Container`, `TextDisplay`, `Section`, `Separator`, `File`) não podem conter `embeds` tradicionais na mesma resposta. Misturar ambos resultará em erro `400 Bad Request` na API do Discord.
+
 ---
 
 ## ❓ Perguntas Frequentes (FAQ)
 
 ### 🔒 A extensão executa o meu código ou envia arquivos para fora?
-**Não.** Todo o reconhecimento dos embeds é feito por análise estática local, sem executar o bot e sem ler tokens ou `.env`. O recurso **Preencher com IA** é estritamente sob demanda: só é acionado quando você clica no botão e envia ao provedor de chat configurado no próprio VS Code apenas o resumo textual dos embeds visíveis e os nomes das variáveis a preencher.
+**Não.** Todo o reconhecimento dos embeds é feito por análise estática local, sem executar o bot e sem ler tokens ou `.env`. O recurso **Preencher com IA** é estritamente sob demanda: só é acionado quando você clica no botão e envia ao provedor de chat configurado no próprio VS Code (`vscode.lm`) apenas o resumo textual dos embeds visíveis e os nomes das variáveis a preencher.
 
 ### ✨ Preciso de uma chave de API para usar o "Preencher com IA"?
-**Não.** A extensão utiliza a API nativa do VS Code (por exemplo, sua conta já conectada ao GitHub Copilot ou outro provedor compatível). Caso você não tenha nenhum modelo de chat ativo no editor, o botão **Preencher exemplos** continua funcionando 100% offline.
+**Não.** A extensão utiliza a API nativa `vscode.lm` do VS Code (por exemplo, sua conta já conectada ao GitHub Copilot ou outro provedor compatível). Caso você não tenha nenhum modelo de chat ativo no editor, o botão **Preencher exemplos** continua funcionando 100% offline.
 
 ### 🧪 Como simulo variáveis dinâmicas ou cores vindas de variáveis?
 Clique no ícone **`{ }`** no topo do painel ou clique direto em qualquer badge `{variavel}` dentro do embed. Para cores dinâmicas (ex.: `.setColor(corStatus)`), preencha o campo correspondente com um código hexadecimal como `#57f287` ou `0x57f287` — ou use **Preencher com IA** para gerar automaticamente.
