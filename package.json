@@ -63,6 +63,7 @@
     "compile": "npm run check-types && esbuild src/extension.ts --bundle --outfile=dist/extension.js --external:vscode --format=cjs --platform=node --sourcemap",
     "watch": "esbuild src/extension.ts --bundle --outfile=dist/extension.js --external:vscode --format=cjs --platform=node --sourcemap --watch",
     "package": "npm run check-types && esbuild src/extension.ts --bundle --outfile=dist/extension.js --external:vscode --format=cjs --platform=node --minify",
+    "test": "npm run compile && esbuild src/parser.ts src/parsers/shared.ts --outdir=out --outbase=src --bundle --packages=external --format=cjs --platform=node && node --test test",
     "vscode:prepublish": "npm run package"
   },
   "devDependencies": {
