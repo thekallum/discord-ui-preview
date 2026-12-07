@@ -7,6 +7,28 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-07
+
+### Adicionado
+- **Select Menus interativos:** suporte completo aos tipos `3` (`StringSelect`), `5` (`UserSelect`), `6` (`RoleSelect`), `7` (`MentionableSelect`) e `8` (`ChannelSelect`), com dropdown clicável, exibição de placeholder, descrições e seleção de opções direto no preview.
+- **MediaGallery (Components V2):** suporte ao componente tipo `12` com grade responsiva (1 a 3 colunas), legendas e revelação de mídias marcadas como `spoiler` ao clicar.
+- **Markdown completo do Discord na Webview:**
+  - Blocos de código multilinha (```` ```lang ... ``` ````) com rótulo de linguagem.
+  - Citações de linha única (`>`) e multilinha (`>>>`).
+  - Spoilers clicáveis (`||texto||`), sublinhado (`__texto__`) e tachado (`~~texto~~`).
+  - Timestamps dinâmicos (`<t:unix:estilo>`) formatados em tempo real para todos os estilos (`t`, `T`, `d`, `D`, `f`, `F` e relativo `R`).
+  - Emojis customizados estáticos e animados (`<:nome:id>` e `<a:nome:id>`) carregados pela CDN do Discord.
+  - Menções nativas de usuário (`<@id>`), canal (`<#id>`) e cargo (`<@&id>`).
+- **Simulador de Variáveis expandido:** extração e substituição automática de placeholders dentro de `placeholder`, `options` (Select Menus) e `items` (`MediaGallery`).
+- **Novas validações da API do Discord:** verificação de limite de 150 caracteres para `placeholder` em Select Menus, máximo de 25 opções em `StringSelect` e máximo de 10 itens em `MediaGallery`.
+- **Testes automatizados (`npm test`):** suíte de testes de parsers e validações usando o runner nativo `node:test`, sem dependências externas.
+- **CI/CD de Release:** workflow automatizado em `.github/workflows/release.yaml` para executar testes, atualizar versão/tag, empacotar `.vsix`, publicar no VS Code Marketplace e criar o GitHub Release.
+- **Documentação da comunidade:** adição de `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md` e `CONTRIBUTORS.md`.
+
+### Alterado
+- **Estabilização 1.0.0:** adoção oficial do Semantic Versioning (`MAJOR.MINOR.PATCH`) para futuras atualizações.
+- **Pipeline de build e verificação:** padronização do script `npm test` com `tsc --noEmit` + `esbuild` + `node:test` rodando em Node.js 22 antes de cada publicação.
+
 ## [0.9.0] - 2026-12-07
 
 ### Adicionado
@@ -84,7 +106,8 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/lang/pt-BR/).
 - **Controles rápidos na barra superior:** alternância entre modo claro/escuro (ícone Sol/Lua) e simulação de destaque de menção (`@`).
 - **Validação em tempo real da API do Discord:** alertas automáticos para limites de caracteres em embeds (título, descrição, fields e soma total de 6000), limite de 10 embeds por mensagem, limite de 5 botões por `ActionRow` e conflito entre `IS_COMPONENTS_V2` e embeds legados.
 
-[Unreleased]: https://github.com/thekallum/discord-ui-preview/compare/v0.9.0...HEAD
+[Unreleased]: https://github.com/thekallum/discord-ui-preview/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/thekallum/discord-ui-preview/compare/v0.9.0...v1.0.0
 [0.9.0]: https://github.com/thekallum/discord-ui-preview/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/thekallum/discord-ui-preview/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/thekallum/discord-ui-preview/compare/v0.6.0...v0.7.0
