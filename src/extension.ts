@@ -5,7 +5,8 @@ import { parseDocument } from './parser';
 import { applyVariablesToPreview } from './parsers/shared';
 import { PreviewPanel, WebviewActionMessage } from './previewPanel';
 import { DiscordPreviewCodeLensProvider } from './codeLensProvider';
-import { FilePreviewItem, VariableMap } from './types';
+import { buildContextSnippet, fillVariablesWithVsCodeLm } from './aiVariableFiller';
+import { DiscordMessageBlock, FilePreviewItem, VariableMap } from './types';
 
 const SUPPORTED_LANGUAGES = new Set([
   'typescript',
@@ -34,6 +35,7 @@ export function activate(context: vscode.ExtensionContext): void {
   let activeUri: string | null = null;
   let focusedMessageId: string | null = null;
   let variables: VariableMap = context.workspaceState.get<VariableMap>(VARIABLES_STATE_KEY, {});
+  let isAiFilling = false;
 
   const codeLensProvider = new DiscordPreviewCodeLensProvider();
   const languageSelector: vscode.DocumentSelector = Array.from(SUPPORTED_LANGUAGES).map((language) => ({
@@ -101,6 +103,41 @@ export function activate(context: vscode.ExtensionContext): void {
     const content = JSON.stringify({ variables }, null, 2) + '\n';
     await vscode.workspace.fs.writeFile(presetUri, Buffer.from(content, 'utf8'));
     vscode.window.showInformationMessage(`Preset salvo em ${PRESET_FILENAME}.`);
+  };
+
+  const collectVisibleBlocksForAi = async (viewMode: 'single' | 'all'): Promise<DiscordMessageBlock[]> => {
+    const entries =
+      viewMode === 'all'
+        ? [...trackedFiles.entries()]
+        : activeUri && trackedFiles.has(activeUri)
+          ? [[activeUri, trackedFiles.get(activeUri)!] as const]
+          : [...trackedFiles.entries()].slice(0, 1);
+
+    const blocks: DiscordMessageBlock[] = [];
+
+    for (const [key, entry] of entries) {
+      try {
+        const doc =
+          vscode.workspace.textDocuments.find((d) => d.uri.toString() === key) ??
+          (await vscode.workspace.openTextDocument(entry.uri));
+
+        if (!isSupportedDoc(doc)) continue;
+
+        const rawPreview = parseDocument(doc.getText(), doc.languageId);
+        if (viewMode === 'single' && focusedMessageId) {
+          const focused = rawPreview.messages.find((m) => m.id === focusedMessageId);
+          if (focused) {
+            blocks.push(focused);
+            continue;
+          }
+        }
+        blocks.push(...rawPreview.messages);
+      } catch {
+        // Ignora arquivos inacessíveis ao montar contexto
+      }
+    }
+
+    return blocks;
   };
 
   const seedOpenDocuments = () => {
@@ -223,6 +260,52 @@ export function activate(context: vscode.ExtensionContext): void {
       variables = msg.variables ?? {};
       await context.workspaceState.update(VARIABLES_STATE_KEY, variables);
       await syncPanel();
+      return;
+    }
+
+    if (msg.type === 'aiFillVariables') {
+      if (isAiFilling) return;
+      const keys = Array.isArray(msg.keys) ? msg.keys.filter(Boolean) : [];
+      if (!keys.length) {
+        PreviewPanel.currentPanel?.notifyAiFillState(false);
+        return;
+      }
+
+      isAiFilling = true;
+      PreviewPanel.currentPanel?.notifyAiFillState(true);
+
+      try {
+        const blocks = await collectVisibleBlocksForAi(msg.viewMode);
+        const contextSnippet = buildContextSnippet(blocks);
+
+        const result = await vscode.window.withProgress(
+          {
+            location: vscode.ProgressLocation.Notification,
+            title: 'Discord UI Preview: gerando valores com IA...',
+            cancellable: true,
+          },
+          async (_progress, token) => fillVariablesWithVsCodeLm(keys, contextSnippet, token)
+        );
+
+        if (result.status === 'ok') {
+          variables = { ...variables, ...result.variables };
+          await context.workspaceState.update(VARIABLES_STATE_KEY, variables);
+          await syncPanel();
+          vscode.window.setStatusBarMessage(
+            `$(sparkle) ${Object.keys(result.variables).length} variável(is) preenchida(s) via ${result.modelName}`,
+            4000
+          );
+        } else if (result.status === 'no_model') {
+          vscode.window.showWarningMessage(
+            'Nenhum modelo de IA disponível no VS Code (ex.: GitHub Copilot). Use "Preencher exemplos" para o preenchimento local.'
+          );
+        } else if (result.status === 'error') {
+          vscode.window.showErrorMessage(result.message);
+        }
+      } finally {
+        isAiFilling = false;
+        PreviewPanel.currentPanel?.notifyAiFillState(false);
+      }
       return;
     }
 

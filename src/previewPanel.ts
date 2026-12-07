@@ -11,6 +11,7 @@ export type WebviewActionMessage =
   | { type: 'removeFile'; uri: string }
   | { type: 'addFiles' }
   | { type: 'updateVariables'; variables: VariableMap }
+  | { type: 'aiFillVariables'; keys: string[]; viewMode: 'single' | 'all' }
   | { type: 'savePreset' }
   | { type: 'loadPreset' };
 
@@ -62,6 +63,13 @@ export class PreviewPanel {
     this.panel.webview.postMessage({
       type: 'updateWorkspace',
       payload,
+    });
+  }
+
+  public notifyAiFillState(loading: boolean): void {
+    this.panel.webview.postMessage({
+      type: 'aiFillState',
+      loading,
     });
   }
 
@@ -181,6 +189,14 @@ export class PreviewPanel {
     body.resizing-h {
       user-select: none;
       cursor: ew-resize !important;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .spin {
+      animation: spin 0.8s linear infinite;
     }
 
     /* Channel Top Bar */
@@ -555,7 +571,7 @@ export class PreviewPanel {
       white-space: nowrap;
     }
 
-    .mini-btn:hover { border-color: var(--text-muted); color: var(--text-strong); }
+    .mini-btn:hover:not(:disabled) { border-color: var(--text-muted); color: var(--text-strong); }
 
     .mini-btn.primary {
       background: var(--accent-purple);
@@ -563,7 +579,16 @@ export class PreviewPanel {
       color: #ffffff;
     }
 
-    .mini-btn.primary:hover { filter: brightness(1.08); }
+    .mini-btn.primary:hover:not(:disabled) { filter: brightness(1.08); }
+
+    .mini-btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .mini-btn.loading:disabled {
+      cursor: wait;
+    }
 
     /* Modo lateral (Esquerda/Direita): oculta rótulos e mantém apenas SVGs compactos */
     .workspace-body.dock-left .dock-btn .btn-label,
@@ -1225,10 +1250,10 @@ export class PreviewPanel {
       </div>
 
       <div class="var-actions">
-        <button class="mini-btn primary" id="autoFillBtn" title="Preenche todas as variáveis detectadas com exemplos realistas" aria-label="Preencher exemplos">
+        <button class="mini-btn primary" id="aiFillBtn" title="Preenche as variáveis com IA usando o modelo nativo do VS Code (vscode.lm)" aria-label="Preencher com IA"></button>
+        <button class="mini-btn" id="autoFillBtn" title="Preenche instantaneamente com exemplos locais (offline)" aria-label="Preencher exemplos">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/>
-            <path d="M20 3v4M22 5h-4"/>
+            <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>
           </svg>
           <span class="btn-label">Preencher exemplos</span>
         </button>
@@ -1314,6 +1339,7 @@ export class PreviewPanel {
     const varDrawerSubEl = document.getElementById('varDrawerSub');
     const varGridEl = document.getElementById('varGrid');
     const varAddRowEl = document.getElementById('varAddRow');
+    const aiFillBtn = document.getElementById('aiFillBtn');
     const autoFillBtn = document.getElementById('autoFillBtn');
     const clearVarsBtn = document.getElementById('clearVarsBtn');
     const savePresetBtn = document.getElementById('savePresetBtn');
@@ -1321,6 +1347,17 @@ export class PreviewPanel {
     const newVarKeyEl = document.getElementById('newVarKey');
     const newVarValEl = document.getElementById('newVarVal');
     const addCustomVarBtn = document.getElementById('addCustomVarBtn');
+
+    const SPARKLES_SVG =
+      '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+        '<path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/>' +
+        '<path d="M20 3v4M22 5h-4"/>' +
+      '</svg>';
+
+    const SPINNER_SVG =
+      '<svg class="spin" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">' +
+        '<path d="M21 12a9 9 0 1 1-6.219-8.56"/>' +
+      '</svg>';
 
     const SUN_SVG =
       '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
@@ -1432,12 +1469,30 @@ export class PreviewPanel {
 
     let isMentionHighlighted = false;
     let isVarDrawerOpen = false;
+    let isAiFilling = false;
     let viewMode = 'single';
     let filterQuery = '';
     let lastVarSignature = '';
     let syncTimer = null;
     let localVariables = {};
     let workspaceState = { activeUri: null, focusedMessageId: null, variables: {}, hasPresetFile: false, files: [] };
+
+    function renderAiButton() {
+      aiFillBtn.classList.toggle('loading', isAiFilling);
+      if (isAiFilling) {
+        aiFillBtn.innerHTML = SPINNER_SVG + '<span class="btn-label">Gerando...</span>';
+        aiFillBtn.title = 'Gerando valores realistas com IA...';
+      } else {
+        aiFillBtn.innerHTML = SPARKLES_SVG + '<span class="btn-label">Preencher com IA</span>';
+        aiFillBtn.title = 'Preenche as variáveis com IA usando o modelo nativo do VS Code (vscode.lm)';
+      }
+    }
+
+    function setAiLoading(loading) {
+      isAiFilling = Boolean(loading);
+      renderAiButton();
+      updateVarToggleStyle();
+    }
 
     function updateThemeButton() {
       const isDark = document.documentElement.dataset.theme === 'dark';
@@ -1447,6 +1502,7 @@ export class PreviewPanel {
 
     applyLayoutPrefs();
     updateThemeButton();
+    renderAiButton();
 
     themeBtn.addEventListener('click', () => {
       uiPrefs.theme = uiPrefs.theme === 'dark' ? 'light' : 'dark';
@@ -1573,10 +1629,10 @@ export class PreviewPanel {
       const k = String(key || '').toLowerCase();
       if (k.includes('mention')) return '@Kallum';
       if (k.includes('avatar') || k.includes('icon') || k.includes('thumb') || k.includes('image') || k.includes('img')) {
-        return 'https://cdn.discordapp.com/embed/avatars/0.png';
+        return '[https://cdn.discordapp.com/embed/avatars/0.png](https://cdn.discordapp.com/embed/avatars/0.png)';
       }
       if (k.includes('url') || k.includes('link') || k.includes('href')) {
-        return 'https://discord.com/channels/123456789/987654321/111222333';
+        return '[https://discord.com/channels/123456789/987654321/111222333](https://discord.com/channels/123456789/987654321/111222333)';
       }
       if (k.includes('cor') || k.includes('color') || k.includes('colour')) return '#5865f2';
       if (k.includes('nota') || k.includes('star') || k.includes('estrel') || k.includes('rating') || k.includes('⭐')) {
@@ -1671,6 +1727,8 @@ export class PreviewPanel {
       clearVarsBtn.title = isFocused
         ? 'Limpa os valores das variáveis deste bloco'
         : 'Limpa todos os valores simulados';
+      aiFillBtn.disabled = isAiFilling || all.length === 0;
+      autoFillBtn.disabled = all.length === 0;
       loadPresetBtn.style.display = workspaceState.hasPresetFile ? 'inline-flex' : 'none';
       varAddRowEl.style.display = isFocused ? 'none' : 'flex';
     }
@@ -1733,6 +1791,18 @@ export class PreviewPanel {
       delete localVariables[key];
       renderVarDrawer(true);
       pushVariablesToHost(true);
+    });
+
+    aiFillBtn.addEventListener('click', () => {
+      if (isAiFilling) return;
+      const { all } = getVisiblePlaceholderKeys();
+      if (!all.length) return;
+      setAiLoading(true);
+      vscode.postMessage({
+        type: 'aiFillVariables',
+        keys: all,
+        viewMode,
+      });
     });
 
     autoFillBtn.addEventListener('click', () => {
@@ -2274,6 +2344,8 @@ export class PreviewPanel {
           viewMode = 'single';
         }
         renderWorkspace();
+      } else if (msg.type === 'aiFillState') {
+        setAiLoading(msg.loading);
       }
     });
   </script>

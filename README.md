@@ -10,7 +10,7 @@
 
 **Visualize e simule seus Embeds e Components V2 do Discord sem sair do VS Code.**
 <br>
-Veja em tempo real como suas mensagens, botões, containers e anexos vão aparecer no Discord enquanto você escreve o código — com **simulador inteligente de variáveis**, **layout redimensionável**, **preview individual por bloco** e suporte a múltiplas linguagens.
+Veja em tempo real como suas mensagens, botões, containers e anexos vão aparecer no Discord enquanto você escreve o código — com **simulador inteligente de variáveis com IA nativa (`vscode.lm`)**, **layout redimensionável**, **preview individual por bloco** e suporte a múltiplas linguagens.
 
 [📥 Instalar no VS Code](https://marketplace.visualstudio.com/items?itemName=thekallum.embed-ui-preview) • [🐛 Reportar Bug](https://github.com/thekallum/discord-ui-preview/issues) • [💡 Sugerir Melhoria](https://github.com/thekallum/discord-ui-preview/issues)
 
@@ -25,7 +25,7 @@ Veja em tempo real como suas mensagens, botões, containers e anexos vão aparec
 - [🌐 Linguagens e Bibliotecas Suportadas](#-linguagens-e-bibliotecas-suportadas)
 - [📥 Como Instalar](#-como-instalar)
 - [✨ Como Usar](#-como-usar)
-- [🧪 Simulador de Variáveis e Layout Flexível](#-simulador-de-variáveis-e-layout-flexível)
+- [🧪 Simulador de Variáveis, IA e Layout Flexível](#-simulador-de-variáveis-ia-e-layout-flexível)
 - [🎛️ Controles do Painel e do Editor](#️-controles-do-painel-e-do-editor)
 - [🧩 Exemplos Suportados](#-exemplos-suportados)
 - [🛡️ Validações Automáticas da API](#️-validações-automáticas-da-api)
@@ -46,16 +46,14 @@ A extensão analisa o seu código de forma **100% estática** (sem executar o bo
 
 ### Principais Recursos
 - **⚡ Atualização Instantânea:** Edite textos, cores, emojis ou botões e veja o resultado em tempo real.
-- **🧪 Simulador Inteligente de Variáveis:** Preencha variáveis dinâmicas (`${ticketId}`, `f"{usuario.mention}"`, cores dinâmicas, URLs), clique direto nos badges `{variavel}` dentro do embed, gere exemplos realistas em um clique ou salve presets em `.discord-preview.json`. Ao focar um único embed, o simulador filtra automaticamente apenas as variáveis usadas por aquele bloco.
+- **✨ Preenchimento Contextual com IA (`vscode.lm`):** Gere valores fictícios coerentes no idioma e contexto dos seus embeds usando os modelos nativos já configurados no VS Code (como GitHub Copilot) — sob demanda e sem precisar de chaves de API.
+- **🧪 Simulador Inteligente de Variáveis:** Preencha variáveis dinâmicas (`${ticketId}`, `f"{usuario.mention}"`, cores dinâmicas, URLs), clique direto nos badges `{variavel}` dentro do embed, gere exemplos offline instantâneos ou salve presets em `.discord-preview.json`. Ao focar um único embed, o simulador filtra automaticamente apenas as variáveis usadas por aquele bloco.
 - **📐 Layout Flexível e Redimensionável:** Encaixe o simulador no **Topo** (horizontal) ou nas laterais **Esquerda / Direita** (vertical em coluna única com botões SVG compactos), arraste a divisória para redimensionar e mantenha suas preferências salvas automaticamente.
 - **🎯 Preview Individual direto no Código (CodeLens):** Um ícone discreto de preview aparece acima de cada Embed ou Component no editor para isolar aquele bloco em um clique.
 - **📍 Cards Separados com Navegação:** Na lista completa do arquivo, cada bloco aparece separado com índice, nome/variável, badge `arquivo:linha` clicável (leva o cursor direto ao código), botão `Focar` e barra de filtro rápido.
 - **🌐 Suporte Multi-linguagem:** Compatível com **TypeScript**, **JavaScript**, **TSX/JSX**, **JSON/JSONC**, **Python**, **Go**, **C#** e **Java**.
 - **🧩 Embeds & Components V2:** Suporta Embeds legados, `Container`, `TextDisplay`, `Section`, `Thumbnail`, `Separator`, `File`, `ActionRow`, `Button`, conteúdo textual (`content`) e anexos.
 - **🛡️ Alerta de Limites antes do Erro:** Validação em tempo real dos limites oficiais da API do Discord — recalculada automaticamente inclusive com os valores simulados.
-
-<!-- Adicione seu print ou GIF em media/preview.png e descomente a linha abaixo -->
-<!-- <div align="center"><img src="./media/preview.png" width="800" alt="Demonstração do Discord UI Live Preview"></div> -->
 
 ---
 
@@ -73,6 +71,8 @@ A extensão analisa o seu código de forma **100% estática** (sem executar o bo
 ---
 
 ## 📥 Como Instalar
+
+> **Requisito mínimo:** Visual Studio Code **1.90.0** ou superior.
 
 Escolha a forma mais prática para instalar no seu Visual Studio Code:
 
@@ -109,18 +109,21 @@ code --install-extension thekallum.embed-ui-preview
 
 ---
 
-## 🧪 Simulador de Variáveis e Layout Flexível
+## 🧪 Simulador de Variáveis, IA e Layout Flexível
 
 Constantes declaradas no mesmo arquivo (como `const MAX_ALERTAS = 3` ou `NOME_BOT = "Suporte"`) e strings multilinha entre parênteses são resolvidas automaticamente. Para dados dinâmicos vindos de banco de dados, eventos ou APIs:
 
 1. Clique no ícone **`{ }`** no canto superior direito do preview — ou clique diretamente sobre qualquer badge **`{variavel}`** dentro do embed.
-2. **Escopo automático por contexto:**
+2. **Preenchimento automático (IA ou Offline):**
+   - **Preencher com IA (ícone de brilhos):** utiliza a API nativa do VS Code (ex.: GitHub Copilot) para gerar valores realistas de acordo com o contexto e idioma do embed, incluindo cores hexadecimais, menções, URLs e IDs válidos. A requisição é cancelável e só roda quando você clica no botão.
+   - **Preencher exemplos (ícone de raio):** preenchimento local instantâneo e 100% offline, ideal quando não há modelo de IA ativo no VS Code.
+3. **Escopo automático por contexto:**
    - **Visão completa (`Ver todos`):** lista todas as variáveis detectadas nos arquivos exibidos e libera o campo para adicionar variáveis personalizadas.
-   - **Visão individual (`Focar` / CodeLens):** filtra automaticamente para mostrar apenas as variáveis usadas pelo embed focado; **Preencher exemplos** e **Limpar** agem somente sobre elas.
-3. Ajuste o workspace como preferir:
+   - **Visão individual (`Focar` / CodeLens):** filtra automaticamente para mostrar apenas as variáveis usadas pelo embed focado; **Preencher com IA**, **Preencher exemplos** e **Limpar** agem somente sobre elas.
+4. **Layout flexível e redimensionável:**
    - **Posição do simulador:** alterne entre **Topo** (horizontal, com rótulos visíveis) e **Esquerda / Direita** (vertical em coluna única, com botões compactos somente com ícones SVG).
    - **Redimensionamento:** arraste a divisória entre o simulador e o chat para ajustar altura ou largura; dê **duplo clique** na divisória para restaurar o tamanho padrão.
-4. Clique em **Salvar .json** para gravar um preset compartilhável em `.discord-preview.json` na raiz do projeto:
+5. **Presets compartilháveis:** clique em **Salvar .json** para gravar os valores em `.discord-preview.json` na raiz do projeto:
 
 ```json
 {
@@ -145,7 +148,9 @@ Constantes declaradas no mesmo arquivo (como `const MAX_ALERTAS = 3` ou `NOME_BO
 | **Ícone Sol / Lua** | Canto superior direito | Alterna o preview entre o **modo escuro** e o **modo claro** do Discord. |
 | **Esquerda / Direita / Topo** | Cabeçalho do simulador | Muda o simulador entre layout horizontal (topo) e lateral vertical (campos empilhados e botões compactos). |
 | **Divisória arrastável** | Borda do simulador | Arraste para redimensionar altura/largura; duplo clique restaura o tamanho padrão. |
-| **Preencher / Limpar / .json** | Barra do simulador | Gera exemplos realistas, limpa os campos do escopo atual ou salva/carrega presets em `.discord-preview.json`. |
+| **Preencher com IA** | Barra do simulador | Gera valores contextuais para as variáveis visíveis usando a API nativa `vscode.lm` do VS Code. |
+| **Preencher exemplos** | Barra do simulador | Preenche instantaneamente e offline as variáveis vazias com exemplos locais. |
+| **Limpar / .json** | Barra do simulador | Limpa os campos do escopo atual ou salva/carrega presets em `.discord-preview.json`. |
 | **Badge `arquivo:linha`** | Cabeçalho de cada card | Abre o arquivo e move o cursor diretamente para a linha onde o bloco foi definido. |
 | **Botão `Focar` / `Ver todos`** | Card / Barra de foco | Alterna entre o preview individual (com filtro automático de variáveis) e a listagem completa do arquivo. |
 | **Barra de filtro** | Topo da lista do arquivo | Filtra blocos por título, nome de variável, texto ou linha em arquivos grandes. |
@@ -384,11 +389,14 @@ Enquanto você edita (ou preenche variáveis simuladas), a extensão alerta no t
 
 ## ❓ Perguntas Frequentes (FAQ)
 
-### 🔒 A extensão executa o meu código para gerar o preview?
-**Não.** Todo o reconhecimento é feito por análise estática do código-fonte. Nenhum trecho do seu projeto é executado e nenhuma credencial ou token de bot é acessado.
+### 🔒 A extensão executa o meu código ou envia arquivos para fora?
+**Não.** Todo o reconhecimento dos embeds é feito por análise estática local, sem executar o bot e sem ler tokens ou `.env`. O recurso **Preencher com IA** é estritamente sob demanda: só é acionado quando você clica no botão e envia ao provedor de chat configurado no próprio VS Code apenas o resumo textual dos embeds visíveis e os nomes das variáveis a preencher.
+
+### ✨ Preciso de uma chave de API para usar o "Preencher com IA"?
+**Não.** A extensão utiliza a API nativa do VS Code (por exemplo, sua conta já conectada ao GitHub Copilot ou outro provedor compatível). Caso você não tenha nenhum modelo de chat ativo no editor, o botão **Preencher exemplos** continua funcionando 100% offline.
 
 ### 🧪 Como simulo variáveis dinâmicas ou cores vindas de variáveis?
-Clique no ícone **`{ }`** no topo do painel ou clique direto em qualquer badge `{variavel}` dentro do embed. Para cores dinâmicas (ex.: `.setColor(corStatus)`), basta preencher o campo correspondente com um código hexadecimal como `#57f287` ou `0x57f287`.
+Clique no ícone **`{ }`** no topo do painel ou clique direto em qualquer badge `{variavel}` dentro do embed. Para cores dinâmicas (ex.: `.setColor(corStatus)`), preencha o campo correspondente com um código hexadecimal como `#57f287` ou `0x57f287` — ou use **Preencher com IA** para gerar automaticamente.
 
 ### 🔍 O painel abriu, mas diz que nenhum Embed ou Component foi detectado
 Verifique os pontos abaixo:

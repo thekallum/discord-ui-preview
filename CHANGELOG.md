@@ -7,6 +7,15 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-07
+
+### Adicionado
+- **Preenchimento de variáveis com IA (`vscode.lm`):** novo botão **Preencher com IA** no Simulador de Variáveis utilizando a API nativa de modelos de chat do VS Code (como GitHub Copilot), sem dependências externas e sem necessidade de configurar chaves de API. Gera valores fictícios realistas no mesmo idioma e contexto dos blocos visíveis, respeitando o escopo atual (arquivo inteiro ou apenas o embed focado).
+- **Feedback visual e cancelamento na geração por IA:** animação de carregamento no botão do simulador, notificação de progresso cancelável no VS Code e exibição do modelo utilizado na barra de status.
+
+### Alterado
+- **Ações do Simulador de Variáveis:** diferenciação visual entre **Preencher com IA** (ícone de brilhos, sob demanda via `vscode.lm`) e **Preencher exemplos** (ícone de raio, preenchimento local instantâneo e 100% offline).
+
 ## [0.8.0] - 2026-12-06
 
 ### Adicionado
@@ -75,7 +84,8 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/lang/pt-BR/).
 - **Controles rápidos na barra superior:** alternância entre modo claro/escuro (ícone Sol/Lua) e simulação de destaque de menção (`@`).
 - **Validação em tempo real da API do Discord:** alertas automáticos para limites de caracteres em embeds (título, descrição, fields e soma total de 6000), limite de 10 embeds por mensagem, limite de 5 botões por `ActionRow` e conflito entre `IS_COMPONENTS_V2` e embeds legados.
 
-[Unreleased]: https://github.com/thekallum/discord-ui-preview/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/thekallum/discord-ui-preview/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/thekallum/discord-ui-preview/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/thekallum/discord-ui-preview/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/thekallum/discord-ui-preview/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/thekallum/discord-ui-preview/compare/v0.5.0...v0.6.0
