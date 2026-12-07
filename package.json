@@ -2,7 +2,7 @@
   "name": "embed-ui-preview",
   "displayName": "Live UI Preview for Embeds",
   "description": "Live preview em tempo real de Embeds, Components V2 e anexos direto no VS Code.",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "publisher": "thekallum",
   "license": "MPL-2.0",
   "icon": "media/icon.png",
