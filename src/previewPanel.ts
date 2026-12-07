@@ -502,7 +502,6 @@ export class PreviewPanel {
       color: var(--text-muted);
     }
 
-    /* Dock Layout Switcher (SVG + Texto no Topo; apenas SVG nas laterais) */
     .dock-switch {
       display: inline-flex;
       align-items: center;
@@ -590,7 +589,6 @@ export class PreviewPanel {
       cursor: wait;
     }
 
-    /* Modo lateral (Esquerda/Direita): oculta rótulos e mantém apenas SVGs compactos */
     .workspace-body.dock-left .dock-btn .btn-label,
     .workspace-body.dock-right .dock-btn .btn-label,
     .workspace-body.dock-left .var-actions .btn-label,
@@ -617,7 +615,6 @@ export class PreviewPanel {
       flex-shrink: 0;
     }
 
-    /* Em modo lateral (vertical), todos os campos ficam empilhados um em cima do outro */
     .workspace-body.dock-left .var-grid,
     .workspace-body.dock-right .var-grid {
       grid-template-columns: 1fr;
@@ -703,7 +700,6 @@ export class PreviewPanel {
       padding: 4px 0;
     }
 
-    /* Clickable placeholder pill inside Discord messages */
     .var-pill {
       display: inline-block;
       padding: 0 5px;
@@ -820,7 +816,6 @@ export class PreviewPanel {
       padding: 12px 0 24px;
     }
 
-    /* Block Card Separator Header */
     .block-card { margin: 0 0 12px; }
 
     .block-meta {
@@ -886,7 +881,6 @@ export class PreviewPanel {
       border-color: var(--accent-purple);
     }
 
-    /* File Divider (All-Files Mode) */
     .file-divider {
       display: flex;
       align-items: center;
@@ -1077,7 +1071,7 @@ export class PreviewPanel {
     .attachment-meta { font-size: 11.5px; color: var(--text-muted); }
     .attachment-img { max-width: min(380px, 100%); max-height: 260px; border-radius: 8px; border: 1px solid var(--border-card); object-fit: cover; }
 
-    /* Components V2 */
+    /* Components V2 & Markdown */
     .v2-container {
       width: fit-content;
       min-width: min(260px, 100%);
@@ -1110,6 +1104,74 @@ export class PreviewPanel {
       color: var(--text-normal);
     }
 
+    .md-pre {
+      margin: 6px 0;
+      padding: 10px 12px;
+      border-radius: 6px;
+      background: var(--bg-code);
+      border: 1px solid var(--border-code);
+      overflow-x: auto;
+      font-family: Consolas, "Cascadia Code", monospace;
+      font-size: 12.5px;
+      line-height: 1.45;
+      color: var(--text-normal);
+    }
+
+    .md-pre-lang {
+      display: block;
+      font-size: 10.5px;
+      font-weight: 600;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+      user-select: none;
+    }
+
+    .md-quote {
+      display: flex;
+      gap: 8px;
+      margin: 2px 0;
+    }
+
+    .md-quote::before {
+      content: '';
+      width: 3px;
+      border-radius: 2px;
+      background: var(--text-muted);
+      opacity: 0.55;
+      flex-shrink: 0;
+    }
+
+    .md-spoiler {
+      background: #1a1b1e;
+      color: transparent;
+      border-radius: 3px;
+      padding: 0 4px;
+      cursor: pointer;
+      user-select: none;
+      transition: background-color 0.12s ease, color 0.12s ease;
+    }
+
+    .md-spoiler.revealed {
+      background: rgba(128, 132, 142, 0.22);
+      color: inherit;
+      user-select: text;
+    }
+
+    .md-timestamp {
+      background: rgba(128, 132, 142, 0.2);
+      border-radius: 3px;
+      padding: 0 4px;
+      font-size: 13px;
+    }
+
+    .md-emoji {
+      width: 1.25em;
+      height: 1.25em;
+      vertical-align: -0.25em;
+      object-fit: contain;
+    }
+
     .md-mention {
       background: var(--mention-bg);
       color: var(--mention-text);
@@ -1128,7 +1190,134 @@ export class PreviewPanel {
     .v2-section { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 16px; }
     .v2-section-content { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 
-    .action-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 2px; }
+    /* Select Menus (types 3, 5, 6, 7, 8) */
+    .dc-select-wrap {
+      position: relative;
+      width: min(400px, 100%);
+    }
+
+    .dc-select-trigger {
+      width: 100%;
+      min-height: 40px;
+      padding: 8px 12px;
+      border-radius: 6px;
+      border: 1px solid var(--border-input);
+      background: var(--bg-input);
+      color: var(--text-normal);
+      font-family: inherit;
+      font-size: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      cursor: pointer;
+      text-align: left;
+    }
+
+    .dc-select-trigger:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .dc-select-placeholder {
+      color: var(--text-muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .dc-select-menu {
+      display: none;
+      margin-top: 4px;
+      border-radius: 6px;
+      border: 1px solid var(--border-card);
+      background: var(--bg-panel);
+      padding: 4px;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .dc-select-wrap.open .dc-select-menu {
+      display: flex;
+    }
+
+    .dc-select-option {
+      padding: 7px 10px;
+      border-radius: 4px;
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      cursor: pointer;
+    }
+
+    .dc-select-option:hover {
+      background: rgba(128, 132, 142, 0.16);
+    }
+
+    .dc-select-opt-label {
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--text-strong);
+    }
+
+    .dc-select-opt-desc {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    /* MediaGallery (type 12) */
+    .v2-gallery {
+      display: grid;
+      gap: 6px;
+      width: 100%;
+      max-width: 520px;
+    }
+
+    .v2-gallery.cols-1 { grid-template-columns: 1fr; }
+    .v2-gallery.cols-2 { grid-template-columns: repeat(2, 1fr); }
+    .v2-gallery.cols-3 { grid-template-columns: repeat(3, 1fr); }
+
+    .v2-gallery-item {
+      position: relative;
+      border-radius: 6px;
+      overflow: hidden;
+      border: 1px solid var(--border-card);
+      background: var(--bg-code);
+      aspect-ratio: 16 / 10;
+    }
+
+    .v2-gallery-item img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .v2-gallery-item.spoiler img {
+      filter: blur(22px);
+      cursor: pointer;
+      transition: filter 0.15s ease;
+    }
+
+    .v2-gallery-item.spoiler.revealed img {
+      filter: none;
+    }
+
+    .v2-gallery-caption {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      padding: 4px 8px;
+      font-size: 11.5px;
+      background: rgba(0, 0, 0, 0.65);
+      color: #ffffff;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .action-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 2px; width: 100%; }
 
     .dc-btn {
       height: 36px;
@@ -1519,7 +1708,6 @@ export class PreviewPanel {
       persistUiPrefs();
     });
 
-    /* Drag-to-resize para o Simulador de Variáveis (Topo, Esquerda ou Direita) */
     let dragState = null;
 
     varResizerEl.addEventListener('pointerdown', (event) => {
@@ -1629,10 +1817,10 @@ export class PreviewPanel {
       const k = String(key || '').toLowerCase();
       if (k.includes('mention')) return '@Kallum';
       if (k.includes('avatar') || k.includes('icon') || k.includes('thumb') || k.includes('image') || k.includes('img')) {
-        return '[https://cdn.discordapp.com/embed/avatars/0.png](https://cdn.discordapp.com/embed/avatars/0.png)';
+        return 'https://cdn.discordapp.com/embed/avatars/0.png';
       }
       if (k.includes('url') || k.includes('link') || k.includes('href')) {
-        return '[https://discord.com/channels/123456789/987654321/111222333](https://discord.com/channels/123456789/987654321/111222333)';
+        return 'https://discord.com/channels/123456789/987654321/111222333';
       }
       if (k.includes('cor') || k.includes('color') || k.includes('colour')) return '#5865f2';
       if (k.includes('nota') || k.includes('star') || k.includes('estrel') || k.includes('rating') || k.includes('⭐')) {
@@ -1874,27 +2062,95 @@ export class PreviewPanel {
       return '#5865f2';
     }
 
+    function formatDiscordTimestamp(unixSec, style) {
+      const date = new Date(Number(unixSec) * 1000);
+      if (Number.isNaN(date.getTime())) return '<t:' + unixSec + (style ? ':' + style : '') + '>';
+
+      if (style === 'R') {
+        const diffSec = Math.round((date.getTime() - Date.now()) / 1000);
+        const abs = Math.abs(diffSec);
+        const rtf = new Intl.RelativeTimeFormat('pt-BR', { numeric: 'auto' });
+        if (abs < 60) return rtf.format(diffSec, 'second');
+        if (abs < 3600) return rtf.format(Math.round(diffSec / 60), 'minute');
+        if (abs < 86400) return rtf.format(Math.round(diffSec / 3600), 'hour');
+        return rtf.format(Math.round(diffSec / 86400), 'day');
+      }
+
+      const optsMap = {
+        t: { hour: '2-digit', minute: '2-digit' },
+        T: { hour: '2-digit', minute: '2-digit', second: '2-digit' },
+        d: { day: '2-digit', month: '2-digit', year: 'numeric' },
+        D: { day: 'numeric', month: 'long', year: 'numeric' },
+        f: { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' },
+        F: { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' },
+      };
+      return new Intl.DateTimeFormat('pt-BR', optsMap[style || 'f'] || optsMap.f).format(date);
+    }
+
     function formatInlineMarkdown(escaped) {
       return escaped
+        .replace(/&lt;(a?):([a-zA-Z0-9_]+):(\\d{15,22})&gt;/g, (_, anim, name, id) => {
+          const ext = anim ? 'gif' : 'webp';
+          return '<img class="md-emoji" src="https://cdn.discordapp.com/emojis/' + id + '.' + ext + '?size=48" alt=":' + name + ':" title=":' + name + ':" />';
+        })
+        .replace(/&lt;t:(\\d{1,13})(?::([tTdDfFR]))?&gt;/g, (_, ts, style) => {
+          const formatted = formatDiscordTimestamp(ts, style);
+          return '<span class="md-timestamp" title="Unix: ' + ts + '">' + escapeHtml(formatted) + '</span>';
+        })
+        .replace(/&lt;@!?(\\d{15,22})&gt;/g, '<span class="md-mention">@usuário</span>')
+        .replace(/&lt;#(\\d{15,22})&gt;/g, '<span class="md-mention">#canal</span>')
+        .replace(/&lt;@&amp;(\\d{15,22})&gt;/g, '<span class="md-mention">@cargo</span>')
         .replace(/\\[([^\\]]+)\\]\\((https?:\\/\\/[^)]+)\\)/g, '<a class="md-link" href="$2" target="_blank" rel="noreferrer">$1</a>')
         .replace(/\`([^\`]+)\`/g, '<code class="md-code">$1</code>')
+        .replace(/\\|\\|(.+?)\\|\\|/g, '<span class="md-spoiler" data-action="toggleSpoiler" title="Clique para revelar spoiler">$1</span>')
         .replace(/\\*\\*(.+?)\\*\\*/g, '<strong>$1</strong>')
+        .replace(/__(.+?)__/g, '<u>$1</u>')
+        .replace(/~~(.+?)~~/g, '<s>$1</s>')
         .replace(/\\*([^*]+)\\*/g, '<em>$1</em>')
         .replace(/(^|\\s)(@[a-zA-Z0-9_.-]+)/g, '$1<span class="md-mention">$2</span>')
         .replace(/\\{([^{}\\n]{1,80})\\}/g, '<span class="var-pill" data-action="editVar" data-var="$1" title="Clique para preencher esta variável">{$1}</span>');
     }
 
     function renderMarkdown(raw) {
-      const lines = escapeHtml(raw).split('\\n');
-      return lines.map((line) => {
-        if (line.startsWith('### ')) return '<div class="md-h3">' + formatInlineMarkdown(line.slice(4)) + '</div>';
-        if (line.startsWith('## ')) return '<div class="md-h2">' + formatInlineMarkdown(line.slice(3)) + '</div>';
-        if (line.startsWith('# ')) return '<div class="md-h1">' + formatInlineMarkdown(line.slice(2)) + '</div>';
-        if (line.startsWith('-# ')) return '<div class="md-subtext">' + formatInlineMarkdown(line.slice(3)) + '</div>';
-        if (/^(\\d+\\.|[-*])\\s+/.test(line)) {
-          return '<div class="md-list-item">' + formatInlineMarkdown(line) + '</div>';
+      const str = String(raw ?? '');
+      const parts = str.split(/(\`\`\`[a-zA-Z0-9_-]*\\n[\\s\\S]*?\`\`\`)/g);
+
+      return parts.map((part) => {
+        const codeMatch = part.match(/^\`\`\`([a-zA-Z0-9_-]*)\\n([\\s\\S]*?)\`\`\`$/);
+        if (codeMatch) {
+          const lang = codeMatch[1];
+          const code = codeMatch[2].replace(/\\n$/, '');
+          return (
+            '<pre class="md-pre">' +
+              (lang ? '<span class="md-pre-lang">' + escapeHtml(lang) + '</span>' : '') +
+              '<code>' + escapeHtml(code) + '</code>' +
+            '</pre>'
+          );
         }
-        return '<div class="md-line">' + (formatInlineMarkdown(line) || '&nbsp;') + '</div>';
+
+        const lines = escapeHtml(part).split('\\n');
+        let inMultiQuote = false;
+
+        return lines.map((line) => {
+          if (line.startsWith('&gt;&gt;&gt; ')) {
+            inMultiQuote = true;
+            return '<div class="md-quote"><div>' + formatInlineMarkdown(line.slice(13)) + '</div></div>';
+          }
+          if (inMultiQuote) {
+            return '<div class="md-quote"><div>' + (formatInlineMarkdown(line) || '&nbsp;') + '</div></div>';
+          }
+          if (line.startsWith('&gt; ')) {
+            return '<div class="md-quote"><div>' + formatInlineMarkdown(line.slice(5)) + '</div></div>';
+          }
+          if (line.startsWith('### ')) return '<div class="md-h3">' + formatInlineMarkdown(line.slice(4)) + '</div>';
+          if (line.startsWith('## ')) return '<div class="md-h2">' + formatInlineMarkdown(line.slice(3)) + '</div>';
+          if (line.startsWith('# ')) return '<div class="md-h1">' + formatInlineMarkdown(line.slice(2)) + '</div>';
+          if (line.startsWith('-# ')) return '<div class="md-subtext">' + formatInlineMarkdown(line.slice(3)) + '</div>';
+          if (/^(\\d+\\.|[-*])\\s+/.test(line)) {
+            return '<div class="md-list-item">' + formatInlineMarkdown(line) + '</div>';
+          }
+          return '<div class="md-line">' + (formatInlineMarkdown(line) || '&nbsp;') + '</div>';
+        }).join('');
       }).join('');
     }
 
@@ -2002,6 +2258,45 @@ export class PreviewPanel {
         );
       }
 
+      if ([3, 5, 6, 7, 8].includes(comp.type)) {
+        const defaultPlaceholders = {
+          3: 'Selecione uma opção...',
+          5: 'Selecione um usuário...',
+          6: 'Selecione um cargo...',
+          7: 'Selecione um usuário ou cargo...',
+          8: 'Selecione um canal...',
+        };
+        const placeholder = comp.placeholder || defaultPlaceholders[comp.type];
+        const options = Array.isArray(comp.options) ? comp.options : [];
+        const disabled = comp.disabled ? 'disabled' : '';
+        const chevronSvg = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>';
+
+        const optionsHtml = options.length
+          ? options.map((opt) => {
+              const emoji = typeof opt.emoji === 'string' ? opt.emoji : (opt.emoji?.name || '');
+              return (
+                '<div class="dc-select-option" data-action="pickSelectOption" data-label="' + escapeHtml(opt.label || '') + '">' +
+                  (emoji ? '<span>' + escapeHtml(emoji) + '</span>' : '') +
+                  '<div>' +
+                    '<div class="dc-select-opt-label">' + formatInlineMarkdown(escapeHtml(opt.label || '')) + '</div>' +
+                    (opt.description ? '<div class="dc-select-opt-desc">' + formatInlineMarkdown(escapeHtml(opt.description)) + '</div>' : '') +
+                  '</div>' +
+                '</div>'
+              );
+            }).join('')
+          : '<div class="dc-select-option"><div class="dc-select-opt-desc">Opções carregadas dinamicamente pelo Discord</div></div>';
+
+        return (
+          '<div class="dc-select-wrap">' +
+            '<button class="dc-select-trigger" data-action="toggleSelect" ' + disabled + '>' +
+              '<span class="dc-select-placeholder">' + formatInlineMarkdown(escapeHtml(placeholder)) + '</span>' +
+              chevronSvg +
+            '</button>' +
+            '<div class="dc-select-menu">' + optionsHtml + '</div>' +
+          '</div>'
+        );
+      }
+
       if (comp.type === 9) {
         const left = (comp.components || []).map(renderComponent).join('');
         const right = comp.accessory ? renderComponent(comp.accessory) : '';
@@ -2014,6 +2309,21 @@ export class PreviewPanel {
 
       if (comp.type === 11 && comp.media?.url && /^https?:\\/\\//i.test(comp.media.url)) {
         return '<img class="embed-thumb" src="' + escapeHtml(comp.media.url) + '" alt="" />';
+      }
+
+      if (comp.type === 12 && Array.isArray(comp.items) && comp.items.length) {
+        const cols = comp.items.length === 1 ? 'cols-1' : comp.items.length === 2 ? 'cols-2' : 'cols-3';
+        const itemsHtml = comp.items.map((item) => {
+          const url = item.media?.url || '';
+          const isSpoiler = Boolean(item.spoiler);
+          return (
+            '<div class="v2-gallery-item' + (isSpoiler ? ' spoiler' : '') + '"' + (isSpoiler ? ' data-action="toggleSpoiler" title="Clique para revelar mídia"' : '') + '>' +
+              (/^https?:\\/\\//i.test(url) ? '<img src="' + escapeHtml(url) + '" alt="' + escapeHtml(item.description || '') + '" />' : '') +
+              (item.description ? '<div class="v2-gallery-caption">' + escapeHtml(item.description) + '</div>' : '') +
+            '</div>'
+          );
+        }).join('');
+        return '<div class="v2-gallery ' + cols + '">' + itemsHtml + '</div>';
       }
 
       if (comp.type === 13 && comp.file?.url) {
@@ -2330,6 +2640,21 @@ export class PreviewPanel {
         renderWorkspace();
       } else if (action === 'editVar' && target.dataset.var) {
         openSimulatorForVar(decodeEntities(target.dataset.var));
+      } else if (action === 'toggleSpoiler') {
+        target.classList.toggle('revealed');
+      } else if (action === 'toggleSelect') {
+        const wrap = target.closest('.dc-select-wrap');
+        if (wrap) wrap.classList.toggle('open');
+      } else if (action === 'pickSelectOption') {
+        const wrap = target.closest('.dc-select-wrap');
+        if (wrap) {
+          const labelEl = wrap.querySelector('.dc-select-placeholder');
+          if (labelEl) {
+            labelEl.textContent = target.dataset.label || '';
+            labelEl.style.color = 'var(--text-strong)';
+          }
+          wrap.classList.remove('open');
+        }
       }
     });
 

@@ -13,6 +13,10 @@ export const COMPONENT_TYPES: Record<string, number> = {
   ActionRow: 1,
   Button: 2,
   StringSelect: 3,
+  UserSelect: 5,
+  RoleSelect: 6,
+  MentionableSelect: 7,
+  ChannelSelect: 8,
   Section: 9,
   TextDisplay: 10,
   Thumbnail: 11,
@@ -21,6 +25,8 @@ export const COMPONENT_TYPES: Record<string, number> = {
   Separator: 14,
   Container: 17,
 };
+
+export const SELECT_COMPONENT_TYPES = new Set([3, 5, 6, 7, 8]);
 
 export const BUTTON_STYLES: Record<string, number> = {
   Primary: 1,
@@ -546,6 +552,7 @@ export function extractPlaceholdersFromText(text: string | undefined, target: Se
 function collectPlaceholdersFromComponent(comp: DiscordComponent, target: Set<string>): void {
   extractPlaceholdersFromText(comp.label, target);
   extractPlaceholdersFromText(comp.content, target);
+  extractPlaceholdersFromText(comp.placeholder, target);
   extractPlaceholdersFromText(comp.url, target);
   extractPlaceholdersFromText(comp.media?.url, target);
   extractPlaceholdersFromText(comp.file?.url, target);
@@ -554,6 +561,21 @@ function collectPlaceholdersFromComponent(comp: DiscordComponent, target: Set<st
   }
   if (typeof comp.emoji === 'string') {
     extractPlaceholdersFromText(comp.emoji, target);
+  }
+  if (Array.isArray(comp.options)) {
+    for (const opt of comp.options) {
+      extractPlaceholdersFromText(opt.label, target);
+      extractPlaceholdersFromText(opt.description, target);
+      if (typeof opt.emoji === 'string') {
+        extractPlaceholdersFromText(opt.emoji, target);
+      }
+    }
+  }
+  if (Array.isArray(comp.items)) {
+    for (const item of comp.items) {
+      extractPlaceholdersFromText(item.media?.url, target);
+      extractPlaceholdersFromText(item.description, target);
+    }
   }
   if (comp.components) {
     for (const child of comp.components) collectPlaceholdersFromComponent(child, target);
@@ -632,11 +654,23 @@ function applyVariablesToComponent(comp: DiscordComponent, variables: VariableMa
     ...comp,
     label: replacePlaceholders(comp.label, variables),
     content: replacePlaceholders(comp.content, variables),
+    placeholder: replacePlaceholders(comp.placeholder, variables),
     url: replacePlaceholders(comp.url, variables),
     accent_color: replaceColorPlaceholder(comp.accent_color, variables),
     emoji: typeof comp.emoji === 'string' ? replacePlaceholders(comp.emoji, variables) : comp.emoji,
     media: comp.media ? { url: replacePlaceholders(comp.media.url, variables) ?? comp.media.url } : undefined,
     file: comp.file ? { url: replacePlaceholders(comp.file.url, variables) ?? comp.file.url } : undefined,
+    options: comp.options?.map((opt) => ({
+      ...opt,
+      label: replacePlaceholders(opt.label, variables) ?? opt.label,
+      description: replacePlaceholders(opt.description, variables),
+      emoji: typeof opt.emoji === 'string' ? replacePlaceholders(opt.emoji, variables) : opt.emoji,
+    })),
+    items: comp.items?.map((item) => ({
+      ...item,
+      media: { url: replacePlaceholders(item.media?.url, variables) ?? item.media?.url ?? '' },
+      description: replacePlaceholders(item.description, variables),
+    })),
     components: comp.components?.map((c) => applyVariablesToComponent(c, variables)),
     accessory: comp.accessory ? applyVariablesToComponent(comp.accessory, variables) : undefined,
   };
@@ -794,7 +828,10 @@ export function isLikelyAttachment(obj: unknown): obj is DiscordAttachment {
 export function isLikelyComponent(obj: unknown): obj is DiscordComponent {
   if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return false;
   const c = obj as Record<string, unknown>;
-  return typeof c.type === 'number' && [1, 2, 9, 10, 11, 13, 14, 17].includes(c.type);
+  return (
+    typeof c.type === 'number' &&
+    [1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 17].includes(c.type)
+  );
 }
 
 export function isLikelyEmbed(obj: unknown): obj is DiscordEmbed {
@@ -885,6 +922,26 @@ export function validateMessages(messages: DiscordMessageBlock[]): ValidationIss
         }
         if (comp.type === 2 && (comp.label?.length ?? 0) > 80) {
           issues.push({ severity: 'error', message: `${msgPrefix}Botão "${comp.label?.slice(0, 20)}..." excede 80 caracteres.` });
+        }
+        if (SELECT_COMPONENT_TYPES.has(comp.type)) {
+          if ((comp.placeholder?.length ?? 0) > 150) {
+            issues.push({
+              severity: 'error',
+              message: `${msgPrefix}Placeholder do Select Menu excede 150 caracteres (${comp.placeholder?.length}/150).`,
+            });
+          }
+          if (comp.type === 3 && (comp.options?.length ?? 0) > 25) {
+            issues.push({
+              severity: 'error',
+              message: `${msgPrefix}StringSelect suporta no máximo 25 opções (encontradas: ${comp.options?.length}).`,
+            });
+          }
+        }
+        if (comp.type === 12 && (comp.items?.length ?? 0) > 10) {
+          issues.push({
+            severity: 'error',
+            message: `${msgPrefix}MediaGallery suporta no máximo 10 mídias (encontradas: ${comp.items?.length}).`,
+          });
         }
         if (comp.components) walkComponents(comp.components);
         if (comp.accessory) walkComponents([comp.accessory]);

@@ -1,4 +1,11 @@
 // src/types.ts
+export type VariableMap = Record<string, string>;
+
+export interface ValidationIssue {
+  severity: 'error' | 'warning';
+  message: string;
+}
+
 export interface DiscordEmbedField {
   name: string;
   value: string;
@@ -12,44 +19,21 @@ export interface DiscordEmbed {
   color?: number | string;
   timestamp?: string | boolean;
   author?: {
-    name: string;
-    icon_url?: string;
+    name?: string;
     url?: string;
+    icon_url?: string;
   };
   footer?: {
-    text: string;
+    text?: string;
     icon_url?: string;
   };
   thumbnail?: {
-    url: string;
+    url?: string;
   };
   image?: {
-    url: string;
+    url?: string;
   };
   fields?: DiscordEmbedField[];
-}
-
-export interface DiscordComponent {
-  type: number;
-  style?: number;
-  label?: string;
-  emoji?: string | { name?: string; id?: string; animated?: boolean };
-  custom_id?: string;
-  url?: string;
-  disabled?: boolean;
-  content?: string;
-  divider?: boolean;
-  spacing?: number;
-  accent_color?: number | string;
-  spoiler?: boolean;
-  media?: {
-    url: string;
-  };
-  file?: {
-    url: string;
-  };
-  components?: DiscordComponent[];
-  accessory?: DiscordComponent;
 }
 
 export interface DiscordAttachment {
@@ -59,20 +43,62 @@ export interface DiscordAttachment {
   spoiler?: boolean;
 }
 
+export interface DiscordSelectOption {
+  label: string;
+  value?: string;
+  description?: string;
+  emoji?: string | { name?: string; id?: string; animated?: boolean };
+  default?: boolean;
+}
+
+export interface DiscordMediaGalleryItem {
+  media: { url: string };
+  description?: string;
+  spoiler?: boolean;
+}
+
+export interface DiscordComponent {
+  type: number;
+  // ActionRow / Container / Section
+  components?: DiscordComponent[];
+  accessory?: DiscordComponent;
+  accent_color?: number | string;
+  // Button
+  style?: number;
+  label?: string;
+  emoji?: string | { name?: string; id?: string; animated?: boolean };
+  custom_id?: string;
+  url?: string;
+  disabled?: boolean;
+  // Select Menus (types 3, 5, 6, 7, 8)
+  placeholder?: string;
+  options?: DiscordSelectOption[];
+  min_values?: number;
+  max_values?: number;
+  // TextDisplay (type 10)
+  content?: string;
+  // Thumbnail (type 11)
+  media?: { url: string };
+  // MediaGallery (type 12)
+  items?: DiscordMediaGalleryItem[];
+  // File (type 13)
+  file?: { url: string };
+  spoiler?: boolean;
+  // Separator (type 14)
+  divider?: boolean;
+  spacing?: number;
+}
+
 export interface DiscordMessageBlock {
   id: string;
   label: string;
   line: number;
   content?: string;
+  flags?: number;
   embeds: DiscordEmbed[];
   components: DiscordComponent[];
   files: DiscordAttachment[];
   placeholders?: string[];
-}
-
-export interface ValidationIssue {
-  severity: 'error' | 'warning';
-  message: string;
 }
 
 export interface ParsedPreview {
@@ -82,8 +108,6 @@ export interface ParsedPreview {
   placeholders: string[];
   issues: ValidationIssue[];
 }
-
-export type VariableMap = Record<string, string>;
 
 export interface FilePreviewItem {
   uri: string;

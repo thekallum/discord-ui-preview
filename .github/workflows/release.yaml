@@ -1,0 +1,81 @@
+name: Release & Publish
+
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: 'Tipo de atualização de versão'
+        required: true
+        default: 'patch'
+        type: choice
+        options:
+          - patch
+          - minor
+          - major
+      pre_release:
+        description: 'Publicar como Pre-Release no Marketplace?'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout do repositório
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Validar compilação antes de versionar
+        run: npm run compile
+
+      - name: Atualizar versão e enviar tag
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          npm version ${{ inputs.bump }} -m "chore(release): v%s"
+          git push origin HEAD --follow-tags
+
+      - name: Empacotar extensão (.vsix)
+        id: pkg
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          VSIX="embed-ui-preview-${VERSION}.vsix"
+          npx @vscode/vsce package -o "$VSIX"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "vsix=$VSIX" >> "$GITHUB_OUTPUT"
+
+      - name: Publicar no VS Code Marketplace
+        env:
+          VSCE_PAT: ${{ secrets.VSCE_PAT }}
+        run: |
+          FLAGS=""
+          if [ "${{ inputs.pre_release }}" = "true" ]; then
+            FLAGS="--pre-release"
+          fi
+          npx @vscode/vsce publish --packagePath "${{ steps.pkg.outputs.vsix }}" $FLAGS -p "$VSCE_PAT"
+
+      - name: Criar GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          FLAGS=""
+          if [ "${{ inputs.pre_release }}" = "true" ]; then
+            FLAGS="--prerelease"
+          fi
+          gh release create "v${{ steps.pkg.outputs.version }}" "${{ steps.pkg.outputs.vsix }}" \
+            --title "v${{ steps.pkg.outputs.version }}" \
+            --generate-notes $FLAGS
