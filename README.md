@@ -1,142 +1,145 @@
 <div align="center">
-  <img src="./media/icon.png" width="160" alt="Logo Discord UI Live Preview" />
+  <img src="./media/icon.png" width="160" alt="Discord UI Live Preview Logo" />
 
 # 🎨 Discord UI Live Preview
 
-[![VS Code Marketplace](https://img.shields.io/badge/VS_Code_Marketplace-Instalar-007ACC?style=for-the-badge)](https://marketplace.visualstudio.com/items?itemName=thekallum.embed-ui-preview)
-[![Versão](https://img.shields.io/github/package-json/v/thekallum/discord-ui-preview?label=Vers%C3%A3o&logo=github&style=for-the-badge&color=5865F2)](https://marketplace.visualstudio.com/items?itemName=thekallum.embed-ui-preview)
-![Suporte](https://img.shields.io/badge/Linguagens-12_Suportadas-3178C6?style=for-the-badge)
-![Idiomas](https://img.shields.io/badge/Idiomas-PT--BR%20%7C%20EN-57F287?style=for-the-badge)
+[![English](https://img.shields.io/badge/English-5865F2?style=for-the-badge)](https://github.com/thekallum/discord-ui-preview/blob/main/README.md)
+[![Português (BR)](https://img.shields.io/badge/Portugu%C3%AAs_(BR)-2B2D31?style=for-the-badge)](https://github.com/thekallum/discord-ui-preview/blob/main/README.pt-br.md)
+
+[![VS Code Marketplace](https://img.shields.io/badge/VS_Code_Marketplace-Install-007ACC?style=for-the-badge)](https://marketplace.visualstudio.com/items?itemName=thekallum.embed-ui-preview)
+[![Version](https://img.shields.io/github/package-json/v/thekallum/discord-ui-preview?label=Version&logo=github&style=for-the-badge&color=5865F2)](https://marketplace.visualstudio.com/items?itemName=thekallum.embed-ui-preview)
+![Languages](https://img.shields.io/badge/Languages-12_Supported-3178C6?style=for-the-badge)
+![Localization](https://img.shields.io/badge/UI-EN%20%7C%20PT--BR-57F287?style=for-the-badge)
 ![License: MPL 2.0](https://img.shields.io/badge/License-MPL_2.0-8A2BE2?logo=mozilla&logoColor=white&style=for-the-badge)
 
-**Visualize, valide e exporte Embeds, Components V2 e Modals do Discord sem sair do VS Code.**
+**Preview, validate, and export Discord Embeds, Components V2, and Modals without leaving VS Code.**
 <br>
-Veja em tempo real como suas mensagens, botões, Select Menus, MediaGallery, containers, modais e anexos vão aparecer no Discord enquanto você escreve o código — com **simulador inteligente de variáveis com IA nativa**, **exportação direta para JSON**, **configurações nativas** e suporte a **12 linguagens**.
+Watch your messages, buttons, Select Menus, MediaGallery, containers, modals, and attachments render in real time as you code — with a **smart variable simulator powered by native VS Code AI (`vscode.lm`)**, **one-click JSON export**, **native settings**, and support for **12 languages**.
 
-[📥 Instalar no VS Code](https://marketplace.visualstudio.com/items?itemName=thekallum.embed-ui-preview) • [🐛 Reportar Bug](https://github.com/thekallum/discord-ui-preview/issues) • [💡 Sugerir Melhoria](https://github.com/thekallum/discord-ui-preview/issues)
+[📥 Install in VS Code](https://marketplace.visualstudio.com/items?itemName=thekallum.embed-ui-preview) • [🐛 Report Bug](https://github.com/thekallum/discord-ui-preview/issues) • [💡 Request Feature](https://github.com/thekallum/discord-ui-preview/issues)
 
 </div>
 
 ---
 
-## 📑 Índice
+## 📑 Table of Contents
 
-- [📸 Sobre a Extensão](#-sobre-a-extensão)
-  - [Principais Recursos](#principais-recursos)
-- [🌐 Linguagens e Bibliotecas Suportadas](#-linguagens-e-bibliotecas-suportadas)
-- [📥 Como Instalar](#-como-instalar)
-- [✨ Como Usar](#-como-usar)
-- [⚙️ Configurações (`settings.json`)](#️-configurações-settingsjson)
-- [🧪 Simulador de Variáveis, IA e Layout Flexível](#-simulador-de-variáveis-ia-e-layout-flexível)
-- [🎛️ Controles do Painel e do Editor](#️-controles-do-painel-e-do-editor)
-- [🧩 Exemplos Suportados](#-exemplos-suportados)
-- [🛡️ Validações Automáticas da API](#️-validações-automáticas-da-api)
-- [❓ Perguntas Frequentes (FAQ)](#-perguntas-frequentes-faq)
-- [⚖️ Licença](#licenca)
+- [📸 About the Extension](#-about-the-extension)
+  - [Key Features](#key-features)
+- [🌐 Supported Languages & Libraries](#-supported-languages--libraries)
+- [📥 Installation](#-installation)
+- [✨ Usage](#-usage)
+- [⚙️ Settings (`settings.json`)](#️-settings-settingsjson)
+- [🧪 Variable Simulator, AI Fill & Flexible Layout](#-variable-simulator-ai-fill--flexible-layout)
+- [🎛️ Panel & Editor Controls](#️-panel--editor-controls)
+- [🧩 Supported Examples](#-supported-examples)
+- [🛡️ Automatic API Validations](#️-automatic-api-validations)
+- [❓ Frequently Asked Questions (FAQ)](#-frequently-asked-questions-faq)
+- [⚖️ License](#license)
 
 ---
 
-## 📸 Sobre a Extensão
+## 📸 About the Extension
 
-O **Discord UI Live Preview** foi criado para acabar com o vai e volta entre o editor e um servidor de testes só para conferir cores, alinhamento de fields, valores dinâmicos, formulários modais ou hierarquia de **Components V2**.
+**Discord UI Live Preview** eliminates the back-and-forth between your editor and a test server just to check colors, field alignment, dynamic values, modal dialogs, or **Components V2** hierarchy.
 
-A extensão analisa o seu código de forma **100% estática** (sem executar o bot), resolve constantes locais e strings multilinha automaticamente, transforma expressões dinâmicas em placeholders interativos e renderiza um preview fiel ao cliente desktop atual do Discord ao lado do seu editor.
+The extension parses your code **100% statically** (without running your bot), automatically resolves local constants and multiline strings, turns dynamic expressions into interactive placeholders, and renders a faithful preview of the current Discord desktop client right next to your code.
 
 <div align="center">
-  <img src="https://i.imgur.com/tXw5cpr.gif" width="800" alt="Demonstração do Discord UI Live Preview" />
+  <img src="https://i.imgur.com/tXw5cpr.gif" width="800" alt="Discord UI Live Preview Demo" />
 </div>
 
-### Principais Recursos
-- **⚡ Atualização Instantânea:** Edite textos, cores, emojis, botões ou campos de modal e veja o resultado em tempo real.
-- **🌐 12 Linguagens e Formatos:** Suporte a **TypeScript/JavaScript**, **Python**, **Rust**, **Lua**, **Kotlin**, **Go**, **C#**, **Java**, **C++**, **PHP**, **YAML** e **JSON/JSONC**.
-- **🧩 Embeds, Components V2 e Modals:** Suporta Embeds legados, `Container`, `TextDisplay`, `Section`, `Thumbnail`, `MediaGallery`, `Separator`, `File`, `ActionRow`, `Button`, **Select Menus interativos** (`String`, `User`, `Role`, `Mentionable`, `Channel`), **Modals (`TextInput` curto e parágrafo)**, conteúdo textual (`content`) e anexos.
-- **📋 Copiar JSON com um Clique:** Exporte o payload JSON limpo de qualquer card (pronto para webhooks e ferramentas como Discohook), já com variáveis simuladas aplicadas e `flags: 32768` automático em Components V2.
-- **📝 Markdown Completo do Discord:** Renderiza blocos de código multilinha com linguagem, citações (`>` e `>>>`), spoilers clicáveis (`||texto||`), timestamps dinâmicos (`<t:unix:estilo>`), emojis customizados estáticos/animados (`<:nome:id>` / `<a:nome:id>`), sublinhado, tachado e menções nativas.
-- **✨ Preenchimento Contextual com IA:** Gere valores fictícios coerentes no idioma e contexto dos seus blocos usando os modelos nativos já configurados no VS Code (como GitHub Copilot) — sob demanda e sem precisar de chaves de API.
-- **🧪 Simulador Inteligente de Variáveis:** Preencha variáveis dinâmicas (`${ticketId}`, `f"{usuario.mention}"`, cores dinâmicas, URLs), clique direto nos badges `{variavel}` dentro do preview, gere exemplos offline instantâneos ou salve presets em `.discord-preview.json`. Ao focar um único bloco, o simulador filtra automaticamente apenas as variáveis usadas por ele.
-- **📐 Layout Flexível e Redimensionável:** Encaixe o simulador no **Topo** (horizontal) ou nas laterais **Esquerda / Direita** (vertical em coluna única com botões SVG compactos), arraste a divisória para redimensionar e mantenha suas preferências salvas automaticamente.
-- **⚙️ Personalização & Idioma Automático:** Configure nome e avatar do bot, tema padrão (`auto`, `dark` ou `light`) e exibição do CodeLens direto no `settings.json`, com interface adaptada automaticamente para **Português (PT-BR)** e **Inglês (EN)**.
-- **🎯 Preview Individual direto no Código (CodeLens):** Um ícone discreto de preview aparece acima de cada Embed, Component ou Modal no editor para isolar aquele bloco em um clique.
-- **🛡️ Alerta de Limites antes do Erro:** Validação em tempo real dos limites oficiais da API do Discord — recalculada automaticamente inclusive com os valores simulados.
+### Key Features
+- **⚡ Instant Live Updates:** Edit text, colors, emojis, buttons, or modal fields and see changes immediately.
+- **🌐 12 Languages & Formats:** Supports **TypeScript/JavaScript**, **Python**, **Rust**, **Lua**, **Kotlin**, **Go**, **C#**, **Java**, **C++**, **PHP**, **YAML**, and **JSON/JSONC**.
+- **🧩 Embeds, Components V2 & Modals:** Renders legacy Embeds, `Container`, `TextDisplay`, `Section`, `Thumbnail`, `MediaGallery`, `Separator`, `File`, `ActionRow`, `Button`, **interactive Select Menus** (`String`, `User`, `Role`, `Mentionable`, `Channel`), **Modals (`Short` & `Paragraph` `TextInput`)**, message `content`, and attachments.
+- **📋 One-Click Copy JSON:** Export clean, webhook/Discohook-ready JSON payloads from any card, with simulated variables applied and automatic `"flags": 32768` for Components V2.
+- **📝 Full Discord Markdown:** Renders fenced code blocks with language headers, single/multiline quotes (`>` and `>>>`), clickable spoilers (`||text||`), dynamic timestamps (`<t:unix:style>`), static/animated custom emojis (`<:name:id>` / `<a:name:id>`), underline, strikethrough, and native mentions.
+- **✨ Contextual AI Fill (`vscode.lm`):** Generate realistic placeholder values matching your blocks' language and context using the native chat models already configured in VS Code (such as GitHub Copilot) — on demand and with no API keys required.
+- **🧪 Smart Variable Simulator:** Populate dynamic variables (`${ticketId}`, `f"{user.mention}"`, dynamic colors, URLs), click directly on `{variable}` pills inside the preview, generate instant offline samples, or save shareable presets to `.discord-preview.json`. When focusing a single block, the simulator automatically scopes down to only the variables used by that block.
+- **📐 Flexible & Resizable Layout:** Dock the simulator to the **Top** (horizontal) or **Left / Right** (single-column vertical with compact SVG buttons), drag the divider to resize, and keep your preferences persisted automatically.
+- **⚙️ Customization & Automatic Localization:** Customize bot name, bot avatar URL, default theme (`auto`, `dark`, or `light`), and CodeLens visibility in `settings.json`, with automatic **English (EN)** and **Portuguese (PT-BR)** UI localization.
+- **🎯 Inline Individual Preview (CodeLens):** A subtle preview button appears above every Embed, Component, or Modal in your editor to isolate that block in a single click.
+- **🛡️ Real-Time API Limit Checks:** Instant alerts for official Discord API limits — recalculated automatically even with simulated variable values.
 
 ---
 
-## 🌐 Linguagens e Bibliotecas Suportadas
+## 🌐 Supported Languages & Libraries
 
-| Linguagem / Formato | Extensões | Bibliotecas / Padrões Reconhecidos |
+| Language / Format | Extensions | Recognized Libraries & Patterns |
 | :--- | :--- | :--- |
-| **TypeScript / JavaScript** | `.ts`, `.tsx`, `.js`, `.jsx` | `discord.js` (`EmbedBuilder`, `ModalBuilder`, `TextInputBuilder`, `*SelectMenuBuilder`, `ContainerBuilder`, `SectionBuilder`, `TextDisplayBuilder`, `ThumbnailBuilder`, `MediaGalleryBuilder`, `SeparatorBuilder`, `FileBuilder`, `ActionRowBuilder`, `ButtonBuilder`, `AttachmentBuilder`), constantes locais e objetos literais |
-| **Python** | `.py` | `discord.py`, `py-cord`, `nextcord` (`Embed`, `add_field`, `set_footer`, `ui.Modal`, `ui.TextInput`, `ui.Select` / `*Select`, `ui.Container`, `ui.TextDisplay`, `ui.MediaGallery`, `ui.Separator`, `ui.Section`, `ui.ActionRow`, `ui.Button`, `@ui.button`, `File`, constantes locais, concatenação implícita multilinha e `dict`) |
+| **TypeScript / JavaScript** | `.ts`, `.tsx`, `.js`, `.jsx` | `discord.js` (`EmbedBuilder`, `ModalBuilder`, `TextInputBuilder`, `*SelectMenuBuilder`, `ContainerBuilder`, `SectionBuilder`, `TextDisplayBuilder`, `ThumbnailBuilder`, `MediaGalleryBuilder`, `SeparatorBuilder`, `FileBuilder`, `ActionRowBuilder`, `ButtonBuilder`, `AttachmentBuilder`), local constants, and object literals |
+| **Python** | `.py` | `discord.py`, `py-cord`, `nextcord` (`Embed`, `add_field`, `set_footer`, `ui.Modal`, `ui.TextInput`, `ui.Select` / `*Select`, `ui.Container`, `ui.TextDisplay`, `ui.MediaGallery`, `ui.Separator`, `ui.Section`, `ui.ActionRow`, `ui.Button`, `@ui.button`, `File`, local constants, implicit multiline strings, and `dict`) |
 | **Rust** | `.rs` | `serenity`, `poise`, `twilight` (`CreateEmbed::new`, `CreateButton`, `CreateSelectMenu`, `CreateInputText`, `CreateModal`, `CreateActionRow`) |
-| **Lua** | `.lua` | `Discordia` (Luvit) e payloads de webhooks em tabelas Lua (muito usados em **FiveM**, **Roblox** e **MTA**), com concatenação `..` e constantes locais |
-| **Kotlin** | `.kt`, `.kts` | Modo híbrido: `JDA` builders (`EmbedBuilder`, `Button.*`, `Modal.create`) e **Kord DSL** (`embed { ... }`, `actionRow { ... }`, `modal { ... }`) |
+| **Lua** | `.lua` | `Discordia` (Luvit) and Lua table webhook payloads (widely used in **FiveM**, **Roblox**, and **MTA**), with `..` concatenation and local constants |
+| **Kotlin** | `.kt`, `.kts` | Hybrid support: `JDA` builders (`EmbedBuilder`, `Button.*`, `Modal.create`) and **Kord DSL** (`embed { ... }`, `actionRow { ... }`, `modal { ... }`) |
 | **Go** | `.go` | `discordgo` (`MessageEmbed`, `MessageSend`, `WebhookParams`, `InteractionResponseData`, `ActionsRow`, `Button`, `SelectMenu`, `TextInput`) |
-| **C#** | `.cs` | `Discord.Net` (`EmbedBuilder`, inicializadores de objeto `{ Title = ... }`, `ButtonBuilder`, `SelectMenuBuilder`, `TextInputBuilder`, `ModalBuilder`, `ComponentBuilder`, `ContainerBuilder`, `TextDisplayBuilder`, `MediaGalleryBuilder`) |
+| **C#** | `.cs` | `Discord.Net` (`EmbedBuilder`, object initializers `{ Title = ... }`, `ButtonBuilder`, `SelectMenuBuilder`, `TextInputBuilder`, `ModalBuilder`, `ComponentBuilder`, `ContainerBuilder`, `TextDisplayBuilder`, `MediaGalleryBuilder`) |
 | **Java** | `.java` | `JDA` (`EmbedBuilder`, `Button.primary/secondary/success/danger/link`, `StringSelectMenu.create`, `TextInput.create`, `Modal.create`, `ActionRow.of`) |
 | **C++** | `.cpp`, `.cc`, `.hpp` | `D++ (DPP)` (`dpp::embed`, `dpp::component`, `dpp::interaction_modal_response`) |
-| **PHP** | `.php` | `DiscordPHP` e payloads de webhook em arrays associativos (`['embeds' => [...]]` e `array(...)`) |
-| **YAML** | `.yml`, `.yaml` | Templates de mensagens, embeds únicos/múltiplos, descrições multilinha (`|` e `>`), Components V2 e Modals |
-| **JSON / JSONC** | `.json`, `.jsonc` | Payloads crus de Embeds, mensagens completas, Components V2 e Modals (com ou sem comentários) |
+| **PHP** | `.php` | `DiscordPHP` and associative array webhook payloads (`['embeds' => [...]]` and `array(...)`) |
+| **YAML** | `.yml`, `.yaml` | Message templates, single/multiple embeds, multiline descriptions (`|` and `>`), Components V2, and Modals |
+| **JSON / JSONC** | `.json`, `.jsonc` | Raw Embed payloads, full messages, Components V2, and Modals (with or without comments) |
 
 > [!NOTE]
-> Todo o reconhecimento é feito por análise estática no arquivo aberto, sem executar o código do seu bot e sem acessar tokens ou arquivos `.env`. Estruturas importadas dinamicamente de outros módulos podem exigir preenchimento manual no simulador.
+> All parsing is performed via local static analysis on the open file without executing your bot code or reading tokens/`.env` files. Structures imported dynamically across external modules may require manual values in the simulator.
 
 ---
 
-## 📥 Como Instalar
+## 📥 Installation
 
 > [!IMPORTANT]
-> Esta extensão requer o **Visual Studio Code 1.90.0 ou superior** para o funcionamento da IA nativa. Para visualizar o ícone de preview individual acima de cada bloco no código, mantenha `Editor: Code Lens` (`editor.codeLens`) e `discordPreview.enableCodeLens` habilitados nas configurações do VS Code.
+> Requires **Visual Studio Code 1.90.0 or higher** for native AI support. To display the inline preview button above each block in your code, keep `Editor: Code Lens` (`editor.codeLens`) and `discordPreview.enableCodeLens` enabled in VS Code settings.
 
-Escolha a forma mais prática para instalar no seu Visual Studio Code:
+Choose your preferred installation method:
 
-### 1. Pelo VS Code Marketplace (Recomendado)
-Acesse diretamente a [**página oficial no Marketplace**](https://marketplace.visualstudio.com/items?itemName=thekallum.embed-ui-preview) e clique em **Install**.
+### 1. VS Code Marketplace (Recommended)
+Visit the [**official Marketplace page**](https://marketplace.visualstudio.com/items?itemName=thekallum.embed-ui-preview) and click **Install**.
 
-### 2. Dentro do VS Code (Quick Open)
-Pressione `Ctrl+P` (ou `Cmd+P` no macOS), cole o comando abaixo e pressione **Enter**:
+### 2. Inside VS Code (Quick Open)
+Press `Ctrl+P` (or `Cmd+P` on macOS), paste the command below, and hit **Enter**:
 ```text
 ext install thekallum.embed-ui-preview
 ```
 
-### 3. Pelo Terminal
+### 3. Command Line
 ```bash
 code --install-extension thekallum.embed-ui-preview
 ```
 
 ---
 
-## ✨ Como Usar
+## ✨ Usage
 
-### Modo 1 — Preview individual de um bloco (CodeLens)
-1. Abra qualquer arquivo suportado (`.ts`, `.js`, `.py`, `.rs`, `.lua`, `.kt`, `.go`, `.cs`, `.java`, `.cpp`, `.php`, `.yaml`, `.json`, etc.).
-2. Clique no ícone de **Preview individual** exibido acima da definição do Embed, Component ou Modal no editor.
-3. O painel abre focado somente naquele bloco e o simulador exibe apenas as variáveis usadas por ele — clique em **`Ver todos`** quando quiser voltar à visão completa do arquivo.
+### Mode 1 — Individual Block Preview (CodeLens)
+1. Open any supported file (`.ts`, `.js`, `.py`, `.rs`, `.lua`, `.kt`, `.go`, `.cs`, `.java`, `.cpp`, `.php`, `.yaml`, `.json`, etc.).
+2. Click the inline **Open Preview** CodeLens displayed above any Embed, Component, or Modal definition.
+3. The panel opens focused exclusively on that block and scopes the variable simulator to its variables — click **`View all`** to return to the full file list.
 
-### Modo 2 — Lista completa do arquivo e múltiplos arquivos
-1. Clique no ícone de **Abrir Live Preview** no canto superior direito do editor (ou pressione `Ctrl+Shift+P` e execute **`Embed UI: Abrir Live Preview`**).
-2. Cada Embed, Component ou Modal aparece em um card identificado com o número da linha no código.
-3. Clique no badge **`arquivo:linha`** para ir direto àquela linha no editor, em **`Copiar JSON`** para copiar o payload pronto ou em **`Focar`** para isolar apenas aquele card.
+### Mode 2 — Full File & Multi-File Preview
+1. Click the **Open Live Preview** icon in the top-right editor toolbar (or open the Command Palette with `Ctrl+Shift+P` and run **`Embed UI: Open Live Preview`**).
+2. Each Embed, Component, or Modal is rendered in its own card with its exact line number.
+3. Click **`file:line`** to jump straight to that line in the editor, **`Copy JSON`** to copy the ready-to-use payload, or **`Focus`** to isolate that card.
 
 > [!TIP]
-> Trabalhando com vários painéis ao mesmo tempo? Clique no botão **`Adicionar`** na barra de abas para selecionar múltiplos arquivos do seu workspace e alterne entre as abas individuais ou a visão **`Todos`**. Você também pode clicar diretamente em qualquer badge `{variavel}` dentro do preview para abrir o simulador já focado naquele campo.
+> Working across multiple UI files? Click **`Add`** in the tab bar to monitor multiple workspace files at once and switch between individual tabs or the **`All`** feed. You can also click any `{variable}` pill inside the preview to jump straight to that input in the simulator.
 
 ---
 
-## ⚙️ Configurações (`settings.json`)
+## ⚙️ Settings (`settings.json`)
 
-Personalize o comportamento e a aparência do preview diretamente nas configurações do VS Code (`Ctrl+,` → pesquise por **Discord UI Live Preview**) ou no seu `settings.json`:
+Customize the preview directly in VS Code Settings (`Ctrl+,` → search for **Discord UI Live Preview**) or in your `settings.json`:
 
-| Configuração | Tipo | Padrão | Descrição |
+| Setting | Type | Default | Description |
 | :--- | :--- | :--- | :--- |
-| `discordPreview.botName` | `string` | `"Discord UI Bot"` | Nome personalizado do bot exibido nas mensagens do preview. |
-| `discordPreview.botAvatarUrl` | `string` | `""` | URL HTTPS de uma imagem para o avatar do bot (vazio usa o ícone padrão). |
-| `discordPreview.enableCodeLens` | `boolean` | `true` | Exibe ou oculta o atalho CodeLens acima de cada bloco no editor. |
-| `discordPreview.defaultTheme` | `"auto" \| "dark" \| "light"` | `"auto"` | Tema inicial do painel (`auto` acompanha o tema ativo do VS Code). |
+| `discordPreview.botName` | `string` | `"Discord UI Bot"` | Custom bot username displayed in the preview chat. |
+| `discordPreview.botAvatarUrl` | `string` | `""` | HTTPS URL for a custom bot avatar image (leave empty for the default avatar). |
+| `discordPreview.enableCodeLens` | `boolean` | `true` | Show or hide the inline CodeLens preview button above each block. |
+| `discordPreview.defaultTheme` | `"auto" \| "dark" \| "light"` | `"auto"` | Initial color theme (`auto` follows the active VS Code theme). |
 
 ```json
 {
-  "discordPreview.botName": "Meu Bot Oficial",
+  "discordPreview.botName": "My Official Bot",
   "discordPreview.botAvatarUrl": "[https://cdn.discordapp.com/embed/avatars/0.png](https://cdn.discordapp.com/embed/avatars/0.png)",
   "discordPreview.enableCodeLens": true,
   "discordPreview.defaultTheme": "auto"
@@ -145,106 +148,106 @@ Personalize o comportamento e a aparência do preview diretamente nas configura�
 
 ---
 
-## 🧪 Simulador de Variáveis, IA e Layout Flexível
+## 🧪 Variable Simulator, AI Fill & Flexible Layout
 
-Constantes declaradas no mesmo arquivo (como `const MAX_ALERTAS = 3` ou `NOME_BOT = "Suporte"`) e strings multilinha entre parênteses são resolvidas automaticamente. Para dados dinâmicos vindos de banco de dados, eventos ou APIs:
+Constants declared in the same file (such as `const MAX_WARNINGS = 3` or `BOT_NAME = "Support"`) and parenthesized multiline strings are resolved automatically. For runtime data coming from databases, events, or APIs:
 
-1. Clique no ícone **`{ }`** no canto superior direito do preview — ou clique diretamente sobre qualquer badge **`{variavel}`** dentro do card.
-2. **Preenchimento automático (IA ou Offline):**
-   - **Preencher com IA (ícone de brilhos):** utiliza a API nativa do VS Code (ex.: GitHub Copilot) para gerar valores realistas de acordo com o contexto e idioma do bloco, incluindo cores hexadecimais, menções, URLs e IDs válidos. A requisição é cancelável e só roda quando você clica no botão.
-   - **Preencher exemplos (ícone de raio):** preenchimento local instantâneo e 100% offline, ideal quando não há modelo de IA ativo no VS Code.
-3. **Escopo automático por contexto:**
-   - **Visão completa (`Ver todos`):** lista todas as variáveis detectadas nos arquivos exibidos e libera o campo para adicionar variáveis personalizadas.
-   - **Visão individual (`Focar` / CodeLens):** filtra automaticamente para mostrar apenas as variáveis usadas pelo bloco focado; **Preencher com IA**, **Preencher exemplos** e **Limpar** agem somente sobre elas.
-4. **Layout flexível e redimensionável:**
-   - **Posição do simulador:** alterne entre **Topo** (horizontal, com rótulos visíveis) e **Esquerda / Direita** (vertical em coluna única, com botões compactos somente com ícones SVG).
-   - **Redimensionamento:** arraste a divisória entre o simulador e o chat para ajustar altura ou largura; dê **duplo clique** na divisória para restaurar o tamanho padrão.
-5. **Presets compartilháveis:** clique em **Salvar .json** para gravar os valores em `.discord-preview.json` na raiz do projeto:
+1. Click the **`{ }`** icon in the top-right corner of the preview — or click directly on any **`{variable}`** badge inside a card.
+2. **Automatic filling (AI or Offline):**
+   - **Fill with AI (sparkles icon):** uses VS Code's native `vscode.lm` API (e.g., GitHub Copilot) to generate context-aware values in the same language as your embed, including valid hex colors, mentions, URLs, and IDs. Requests are cancellable and only run when you click the button.
+   - **Fill examples (lightning icon):** instant, 100% offline local filling — ideal when no AI model is active in VS Code.
+3. **Automatic context scoping:**
+   - **Full view (`View all`):** lists all detected variables across visible files and lets you add custom variables.
+   - **Focused view (`Focus` / CodeLens):** automatically filters to show only variables used by the focused block; **Fill with AI**, **Fill examples**, and **Clear** apply strictly to them.
+4. **Flexible & resizable layout:**
+   - **Simulator dock position:** switch between **Top** (horizontal with labels) and **Left / Right** (single-column vertical with compact SVG icon buttons).
+   - **Resizing:** drag the divider between the simulator and chat area to adjust height or width; **double-click** the divider to reset to default size.
+5. **Shareable presets:** click **Save .json** to store simulated values in `.discord-preview.json` at the workspace root:
 
 ```json
 {
   "variables": {
     "ticketId": "1042",
-    "topico": "Configuração do Servidor",
-    "usuario.mention": "@Kallum",
-    "corStatus": "#57f287"
+    "topic": "Server Setup",
+    "user.mention": "@Kallum",
+    "statusColor": "#57f287"
   }
 }
 ```
 
 > [!NOTE]
-> O botão **Preencher com IA** é estritamente sob demanda e não exige chave de API própria: ele envia ao modelo de chat configurado no VS Code apenas o resumo estrutural dos blocos visíveis e os nomes das variáveis a preencher.
+> **Fill with AI** is strictly on-demand and requires no external API keys: it sends only the structural text summary of visible blocks and the variable names to the chat model configured in VS Code.
 
 > [!CAUTION]
-> Nunca salve tokens de bot, senhas, chaves privadas ou dados pessoais reais de usuários no arquivo `.discord-preview.json` caso ele seja versionado no Git. Use apenas dados fictícios ou adicione `.discord-preview.json` ao seu `.gitignore`.
+> Never store bot tokens, passwords, private keys, or real user data in `.discord-preview.json` if it is committed to Git. Use mock data only or add `.discord-preview.json` to your `.gitignore`.
 
 ---
 
-## 🎛️ Controles do Painel e do Editor
+## 🎛️ Panel & Editor Controls
 
-| Controle | Onde fica | Ação |
+| Control | Location | Action |
 | :--- | :--- | :--- |
-| **Ícone `$(open-preview)`** | Acima do código (CodeLens) | Abre o preview isolando apenas aquele Embed, Component ou Modal específico. |
-| **Ícone `{ }`** | Canto superior direito | Abre ou recolhe o **Simulador de Variáveis** (exibe um ponto roxo quando há placeholders detectados no contexto atual). |
-| **Ícone `@`** | Canto superior direito | Ativa ou desativa a simulação de **destaque de menção** (faixa lateral amarela). |
-| **Ícone Sol / Lua** | Canto superior direito | Alterna o preview entre o **modo escuro** e o **modo claro** do Discord. |
-| **Esquerda / Direita / Topo** | Cabeçalho do simulador | Muda o simulador entre layout horizontal (topo) e lateral vertical (campos empilhados e botões compactos). |
-| **Divisória arrastável** | Borda do simulador | Arraste para redimensionar altura/largura; duplo clique restaura o tamanho padrão. |
-| **Preencher com IA** | Barra do simulador | Gera valores contextuais para as variáveis visíveis usando a API nativa do VS Code. |
-| **Preencher exemplos** | Barra do simulador | Preenche instantaneamente e offline as variáveis vazias com exemplos locais. |
-| **Limpar / .json** | Barra do simulador | Limpa os campos do escopo atual ou salva/carrega presets em `.discord-preview.json`. |
-| **Badge `arquivo:linha`** | Cabeçalho de cada card | Abre o arquivo e move o cursor diretamente para a linha onde o bloco foi definido. |
-| **Botão `Copiar JSON`** | Card / Barra de foco | Copia o payload JSON pronto para webhooks/Discohook com os valores simulados aplicados. |
-| **Botão `Focar` / `Ver todos`** | Card / Barra de foco | Alterna entre o preview individual (com filtro automático de variáveis) e a listagem completa do arquivo. |
-| **Barra de filtro** | Topo da lista do arquivo | Filtra blocos por título, nome de variável, texto ou linha em arquivos grandes. |
-| **Abas / `Todos` / `Adicionar`** | Barra de abas | Monitora vários arquivos simultaneamente; duplo clique na aba abre o arquivo no editor. |
+| **`$(open-preview)` CodeLens** | Above code blocks | Opens the preview focused exclusively on that Embed, Component, or Modal. |
+| **`{ }` icon** | Top-right bar | Toggles the **Variable Simulator** (shows a purple dot when placeholders are detected). |
+| **`@` icon** | Top-right bar | Toggles simulated **mention highlight** (yellow left accent bar). |
+| **Sun / Moon icon** | Top-right bar | Switches between Discord **Dark** and **Light** mode. |
+| **Left / Right / Top** | Simulator header | Switches between horizontal top dock and vertical side dock. |
+| **Draggable divider** | Simulator edge | Drag to resize height/width; double-click to reset to default size. |
+| **Fill with AI** | Simulator toolbar | Generates realistic values for visible variables via `vscode.lm`. |
+| **Fill examples** | Simulator toolbar | Instantly fills empty variables offline with smart local samples. |
+| **Clear / .json** | Simulator toolbar | Clears current scope values or saves/loads `.discord-preview.json` presets. |
+| **`file:line` badge** | Card header | Opens the file and moves the cursor directly to the block's line. |
+| **`Copy JSON` button** | Card / Focus bar | Copies the Discord JSON payload with simulated variables applied. |
+| **`Focus` / `View all`** | Card / Focus bar | Switches between focused single-block view and the full file list. |
+| **Filter bar** | Top of file list | Filters blocks by title, variable name, content, or line number. |
+| **Tabs / `All` / `Add`** | Tab bar | Monitors multiple files simultaneously; double-click a tab to open the file in the editor. |
 
 ---
 
-## 🧩 Exemplos Suportados
+## 🧩 Supported Examples
 
-Clique na linguagem ou recurso desejado abaixo para expandir o exemplo:
+Click any language below to expand an example:
 
 <details>
-<summary><strong>1. TypeScript / JavaScript (<code>discord.js</code>) — Embed, Select Menu, Modal e Anexo</strong></summary>
+<summary><strong>1. TypeScript / JavaScript (<code>discord.js</code>) — Embed, Select Menu, Modal & Attachment</strong></summary>
 
 ```ts
-const NOME_BOT = 'Discord UI Bot';
-const MAX_ALERTAS = 3;
+const BOT_NAME = 'Discord UI Bot';
+const MAX_WARNINGS = 3;
 
-const embedTicket = new EmbedBuilder()
-  .setAuthor({ name: `${NOME_BOT} • Central de Tickets`, iconURL: avatarUrl })
-  .setTitle(`🎫 Ticket #${ticketId} — ${topico}`)
-  .setColor(corStatus)
+const ticketEmbed = new EmbedBuilder()
+  .setAuthor({ name: `${BOT_NAME} • Support Center`, iconURL: avatarUrl })
+  .setTitle(`🎫 Ticket #${ticketId} — ${topic}`)
+  .setColor(statusColor)
   .setDescription(
-    `Olá ${usuario.mention}, seu atendimento foi registrado!\n\n` +
-    `**Motivo:** ${motivo}\n` +
-    `**Alertas:** \`${alertas}/${MAX_ALERTAS}\``
+    `Hello ${user.mention}, your request has been registered!\n\n` +
+    `**Reason:** ${reason}\n` +
+    `**Warnings:** \`${warnings}/${MAX_WARNINGS}\``
   )
   .addFields(
-    { name: '👤 Usuário', value: `${usuario.mention} (\`${usuario.id}\`)`, inline: true },
-    { name: '🛡️ Responsável', value: staffNome, inline: true },
-    { name: '📊 Status', value: statusTicket, inline: true }
+    { name: '👤 User', value: `${user.mention} (\`${user.id}\`)`, inline: true },
+    { name: '🛡️ Staff', value: staffName, inline: true },
+    { name: '📊 Status', value: ticketStatus, inline: true }
   )
-  .setFooter({ text: `Atualizado em ${atualizadoEm}` })
+  .setFooter({ text: `Updated at ${updatedAt}` })
   .setTimestamp();
 
-const modalTicket = new ModalBuilder()
+const ticketModal = new ModalBuilder()
   .setCustomId('ticket_modal')
-  .setTitle(`Abrir Ticket #${ticketId}`)
+  .setTitle(`Open Ticket #${ticketId}`)
   .addComponents(
     new ActionRowBuilder().addComponents(
       new TextInputBuilder()
-        .setCustomId('assunto')
-        .setLabel('Assunto')
+        .setCustomId('subject')
+        .setLabel('Subject')
         .setStyle(TextInputStyle.Short)
-        .setPlaceholder('Ex.: Dúvida sobre faturamento')
+        .setPlaceholder('e.g., Billing question')
         .setRequired(true)
     ),
     new ActionRowBuilder().addComponents(
       new TextInputBuilder()
-        .setCustomId('detalhes')
-        .setLabel('Descreva o problema')
+        .setCustomId('details')
+        .setLabel('Describe the issue')
         .setStyle(TextInputStyle.Paragraph)
         .setRequired(true)
     )
@@ -254,58 +257,58 @@ const modalTicket = new ModalBuilder()
 </details>
 
 <details>
-<summary><strong>2. Python (<code>discord.py</code> / <code>py-cord</code> / <code>nextcord</code>) — Embed, Components V2 e <code>ui.Modal</code></strong></summary>
+<summary><strong>2. Python (<code>discord.py</code> / <code>py-cord</code> / <code>nextcord</code>) — Embed, Components V2 & <code>ui.Modal</code></strong></summary>
 
 ```python
 import discord
 
-MAX_ALERTAS_IA = 3
+MAX_ALERTS = 3
 
 embed = discord.Embed(
-    title=f"🎫 Ticket #{ticket_id} — {topico}",
+    title=f"🎫 Ticket #{ticket_id} — {topic}",
     description=(
-        f"Atendimento aberto por {usuario.mention}.\n"
-        f"**Motivo:** {motivo}"
+        f"Ticket opened by {user.mention}.\n"
+        f"**Reason:** {reason}"
     ),
-    color=cor_status,
+    color=status_color,
 )
-embed.add_field(name="Alertas", value=f"`{alertas}/{MAX_ALERTAS_IA}`", inline=True)
-embed.set_footer(text=f"Última atualização: {atualizado_em}")
+embed.add_field(name="Alerts", value=f"`{alerts}/{MAX_ALERTS}`", inline=True)
+embed.set_footer(text=f"Last updated: {updated_at}")
 
 container = discord.ui.Container(
-    discord.ui.TextDisplay("## Ações Rápidas\n-# Clique em um botão abaixo"),
+    discord.ui.TextDisplay("## Quick Actions\n-# Choose an option below"),
     discord.ui.Separator(divider=True),
     discord.ui.ActionRow(
-        discord.ui.Button(label="Abrir Ticket", style=discord.ButtonStyle.success, emoji="📩"),
-        discord.ui.Button(label="Documentação", url="[https://discord.com](https://discord.com)"),
+        discord.ui.Button(label="Open Ticket", style=discord.ButtonStyle.success, emoji="📩"),
+        discord.ui.Button(label="Docs", url="[https://discord.com](https://discord.com)"),
     ),
     accent_color=0x8B5CF6,
 )
 
-class TicketModal(discord.ui.Modal, title="Novo Atendimento"):
-    assunto = discord.ui.TextInput(label="Assunto", placeholder="Resumo do pedido")
-    detalhes = discord.ui.TextInput(label="Detalhes", style=discord.TextStyle.paragraph)
+class TicketModal(discord.ui.Modal, title="New Support Ticket"):
+    subject = discord.ui.TextInput(label="Subject", placeholder="Short summary")
+    details = discord.ui.TextInput(label="Details", style=discord.TextStyle.paragraph)
 ```
 
 </details>
 
 <details>
-<summary><strong>3. Rust (<code>serenity</code> / <code>poise</code>) — <code>CreateEmbed</code> e <code>CreateModal</code></strong></summary>
+<summary><strong>3. Rust (<code>serenity</code> / <code>poise</code>) — <code>CreateEmbed</code> & <code>CreateModal</code></strong></summary>
 
 ```rust
 let embed = CreateEmbed::new()
-    .title("🦀 Status do Cluster")
-    .description("Todos os shards operando normalmente.")
+    .title("🦀 Cluster Status")
+    .description("All shards are operating normally.")
     .color(0x57F287)
-    .field("Latência", "14ms", true)
+    .field("Latency", "14ms", true)
     .field("Uptime", "99.98%", true)
-    .footer(CreateEmbedFooter::new("Monitoramento em tempo real"));
+    .footer(CreateEmbedFooter::new("Real-time monitoring"));
 
-let modal = CreateModal::new("report_modal", "Reportar Problema")
+let modal = CreateModal::new("report_modal", "Report an Issue")
     .components(vec![
         CreateActionRow::InputText(
-            CreateInputText::new(InputTextStyle::Short, "Resumo", "summary")
-                .placeholder("Descreva em poucas palavras")
+            CreateInputText::new(InputTextStyle::Short, "Summary", "summary")
+                .placeholder("Briefly describe the issue")
         ),
     ]);
 ```
@@ -313,21 +316,21 @@ let modal = CreateModal::new("report_modal", "Reportar Problema")
 </details>
 
 <details>
-<summary><strong>4. Lua (FiveM / Roblox / Discordia) — Webhook com Tabela Lua</strong></summary>
+<summary><strong>4. Lua (FiveM / Roblox / Discordia) — Lua Table Webhook</strong></summary>
 
 ```lua
 local payload = {
-    content = "Novo registro de " .. playerName,
+    content = "New audit entry for " .. playerName,
     embeds = {
         {
-            title = "🚨 Log de Moderação",
-            description = "Ação executada no servidor principal.",
+            title = "🚨 Moderation Log",
+            description = "Action executed on the main server.",
             color = 0xED4245,
             fields = {
-                { name = "Jogador", value = playerName, inline = true },
-                { name = "Motivo", value = "Anti-RP", inline = true },
+                { name = "Player", value = playerName, inline = true },
+                { name = "Reason", value = "Rule violation", inline = true },
             },
-            footer = { text = "Sistema de Auditoria" },
+            footer = { text = "Audit System" },
         },
     },
 }
@@ -336,16 +339,16 @@ local payload = {
 </details>
 
 <details>
-<summary><strong>5. Kotlin (<code>Kord</code> DSL e <code>JDA</code>) — Embed e Botões</strong></summary>
+<summary><strong>5. Kotlin (<code>Kord</code> DSL & <code>JDA</code>) — Embed & Fields</strong></summary>
 
 ```kotlin
 embed {
-    title = "⚡ Status da API"
-    description = "Serviços operando sem incidentes."
+    title = "⚡ API Status"
+    description = "All services operational."
     color = Color(0x5865F2)
     field {
-        name = "Região"
-        value = "sa-east-1"
+        name = "Region"
+        value = "us-east-1"
         inline = true
     }
     field {
@@ -359,44 +362,44 @@ embed {
 </details>
 
 <details>
-<summary><strong>6. Go (<code>discordgo</code>) — <code>MessageSend</code>, <code>MessageEmbed</code> e <code>ActionsRow</code></strong></summary>
+<summary><strong>6. Go (<code>discordgo</code>) — <code>MessageSend</code>, <code>MessageEmbed</code> & <code>ActionsRow</code></strong></summary>
 
 ```go
 package commands
 
 import "[github.com/bwmarrin/discordgo](https://github.com/bwmarrin/discordgo)"
 
-const serverName = "Suporte Oficial"
+const serverName = "Official Support"
 
-func BuildTicketMessage(ticketID string, usuario string) *discordgo.MessageSend {
+func BuildTicketMessage(ticketID string, user string) *discordgo.MessageSend {
 	embed := &discordgo.MessageEmbed{
-		Title:       "🎫 Novo Atendimento",
-		Description: "Solicitação recebida em " + serverName,
+		Title:       "🎫 New Ticket",
+		Description: "Request received on " + serverName,
 		Color:       0x5865F2,
 		Fields: []*discordgo.MessageEmbedField{
 			{Name: "Ticket", Value: ticketID, Inline: true},
-			{Name: "Usuário", Value: usuario, Inline: true},
-			{Name: "Status", Value: "🟢 Aberto", Inline: true},
+			{Name: "User", Value: user, Inline: true},
+			{Name: "Status", Value: "🟢 Open", Inline: true},
 		},
 		Footer: &discordgo.MessageEmbedFooter{
-			Text: "Atendimento em tempo real",
+			Text: "Real-time support",
 		},
 	}
 
 	return &discordgo.MessageSend{
-		Content: "@equipe Novo ticket aguardando resposta!",
+		Content: "@staff New ticket awaiting response!",
 		Embeds:  []*discordgo.MessageEmbed{embed},
 		Components: []discordgo.MessageComponent{
 			discordgo.ActionsRow{
 				Components: []discordgo.MessageComponent{
 					discordgo.Button{
-						Label:    "Assumir",
+						Label:    "Claim",
 						Style:    discordgo.SuccessButton,
 						CustomID: "ticket_claim",
 						Emoji:    &discordgo.ComponentEmoji{Name: "✅"},
 					},
 					discordgo.Button{
-						Label:    "Encerrar",
+						Label:    "Close",
 						Style:    discordgo.DangerButton,
 						CustomID: "ticket_close",
 						Emoji:    &discordgo.ComponentEmoji{Name: "🔒"},
@@ -411,31 +414,31 @@ func BuildTicketMessage(ticketID string, usuario string) *discordgo.MessageSend 
 </details>
 
 <details>
-<summary><strong>7. C# (<code>Discord.Net</code>), Java (<code>JDA</code>), C++ (<code>D++</code>) e PHP</strong></summary>
+<summary><strong>7. C# (<code>Discord.Net</code>), Java (<code>JDA</code>), C++ (<code>D++</code>) & PHP</strong></summary>
 
 ```csharp
 // C# (Discord.Net)
-var embed = new EmbedBuilder { Title = $"✅ Pedido #{pedidoId} Confirmado" }
-    .WithDescription($"Obrigado pela compra, {usuarioMention}!")
+var embed = new EmbedBuilder { Title = $"✅ Order #{orderId} Confirmed" }
+    .WithDescription($"Thank you for your purchase, {userMention}!")
     .WithColor(0x57F287)
-    .AddField("Status", "🟢 Aprovado", inline: true)
+    .AddField("Status", "🟢 Approved", inline: true)
     .WithCurrentTimestamp();
 ```
 
 ```java
 // Java (JDA)
 EmbedBuilder embed = new EmbedBuilder()
-    .setTitle("🛡️ Aviso de Moderação")
+    .setTitle("🛡️ Moderation Notice")
     .setColor(Color.decode("#ED4245"))
-    .addField("Usuário", usuarioNome, true)
-    .setFooter("Executado por " + staffNome);
+    .addField("User", userName, true)
+    .setFooter("Issued by " + staffName);
 ```
 
 ```cpp
 // C++ (D++ / DPP)
 dpp::embed e = dpp::embed()
-    .set_title("⚙️ Alerta do Servidor")
-    .set_description("Backup concluído com sucesso.")
+    .set_title("⚙️ Server Alert")
+    .set_description("Backup completed successfully.")
     .set_color(0x5865F2);
 ```
 
@@ -444,8 +447,8 @@ dpp::embed e = dpp::embed()
 $payload = [
     'embeds' => [
         [
-            'title' => '🛒 Novo Pedido',
-            'description' => 'Pagamento aprovado com sucesso.',
+            'title' => '🛒 New Order',
+            'description' => 'Payment approved successfully.',
             'color' => 0x57F287,
         ],
     ],
@@ -455,33 +458,33 @@ $payload = [
 </details>
 
 <details>
-<summary><strong>8. YAML e JSON/JSONC — Templates, Components V2, Select Menu e MediaGallery</strong></summary>
+<summary><strong>8. YAML & JSON/JSONC — Templates, Components V2, Select Menu & MediaGallery</strong></summary>
 
 ```yaml
 # embeds.yaml
 welcome:
-  content: "Bem-vindo {usuario.mention}!"
+  content: "Welcome {user.mention}!"
   embeds:
-    - title: "🎉 Servidor Oficial"
+    - title: "🎉 Official Server"
       color: "#5865F2"
       description: |
-        Leia as regras e escolha seus cargos.
-        -# Atualizado <t:1765670400:R>
+        Read the rules and pick your roles.
+        -# Updated <t:1765670400:R>
       fields:
-        - name: "Canal de Suporte"
+        - name: "Support Channel"
           value: "<#123456789012345678>"
           inline: true
 ```
 
 ```jsonc
 {
-  // Container principal (type 17) com MediaGallery (type 12) e StringSelect (type 3)
+  // Main Container (type 17) with MediaGallery (type 12) and StringSelect (type 3)
   "type": 17,
   "accent_color": 9133302,
   "components": [
     {
       "type": 10,
-      "content": "## Central de Atendimento\nOlá {usuario.mention}, selecione uma categoria abaixo."
+      "content": "## Support Center\nHello {user.mention}, select a category below."
     },
     {
       "type": 12,
@@ -495,10 +498,10 @@ welcome:
       "components": [
         {
           "type": 3,
-          "placeholder": "Escolha uma categoria...",
+          "placeholder": "Select a category...",
           "options": [
-            { "label": "Suporte Técnico", "value": "tech", "description": "Infraestrutura e deploy" },
-            { "label": "Financeiro", "value": "billing", "description": "Planos e cobranças" }
+            { "label": "Technical Support", "value": "tech", "description": "Infrastructure and deployment" },
+            { "label": "Billing", "value": "billing", "description": "Plans and invoices" }
           ]
         }
       ]
@@ -511,79 +514,79 @@ welcome:
 
 ---
 
-## 🛡️ Validações Automáticas da API
+## 🛡️ Automatic API Validations
 
-Enquanto você edita (ou preenche variáveis simuladas), a extensão alerta no topo do painel caso alguma regra oficial do Discord seja violada:
+As you edit (or enter simulated variables), the extension alerts you at the top of the panel whenever an official Discord API limit is exceeded:
 
-| Regra Verificada | Limite da API do Discord |
+| Rule Checked | Discord API Limit |
 | :--- | :--- |
-| **Embeds por mensagem** | Máximo de **10 embeds** |
-| **Título do Embed** | Máximo de **256 caracteres** |
-| **Descrição do Embed** | Máximo de **4.096 caracteres** |
-| **Quantidade de Fields** | Máximo de **25 fields** por embed |
-| **Nome / Valor do Field** | Máximo de **256** / **1.024 caracteres** |
-| **Total de texto nos Embeds** | Soma máxima de **6.000 caracteres** por mensagem |
-| **Botões por `ActionRow`** | Máximo de **5 botões** por linha e **80 caracteres** no label |
-| **Select Menus** | Máximo de **150 caracteres** no placeholder e **25 opções** no `StringSelect` |
-| **MediaGallery (V2)** | Máximo de **10 itens** de mídia por galeria |
-| **Modals** | Máximo de **45 caracteres** no título e **5 campos/linhas** por modal |
-| **TextInput (`type: 4`)** | Máximo de **45** caracteres no label, **100** no placeholder e **4.000** no valor inicial |
-| **Conflito Components V2** | Alerta ao misturar `IS_COMPONENTS_V2` com `embeds` legados na mesma mensagem |
+| **Embeds per message** | Maximum **10 embeds** |
+| **Embed title** | Maximum **256 characters** |
+| **Embed description** | Maximum **4,096 characters** |
+| **Field count** | Maximum **25 fields** per embed |
+| **Field name / value** | Maximum **256** / **1,024 characters** |
+| **Combined embed text** | Maximum **6,000 characters** across all embeds in a message |
+| **Buttons per `ActionRow`** | Maximum **5 buttons** per row and **80 characters** per label |
+| **Select Menus** | Maximum **150 characters** for placeholder and **25 options** in `StringSelect` |
+| **MediaGallery (V2)** | Maximum **10 media items** per gallery |
+| **Modals** | Maximum **45 characters** for title and **5 fields/rows** per modal |
+| **TextInput (`type: 4`)** | Maximum **45** chars for label, **100** for placeholder, and **4,000** for initial value |
+| **Components V2 conflict** | Warning when mixing `IS_COMPONENTS_V2` with legacy `embeds` in the same message |
 
 > [!WARNING]
-> Mensagens enviadas com **Components V2** (`IS_COMPONENTS_V2` — `Container`, `TextDisplay`, `Section`, `MediaGallery`, `Separator`, `File`) não podem conter `embeds` tradicionais na mesma resposta. Misturar ambos resultará em erro `400 Bad Request` na API do Discord.
+> Messages sent with **Components V2** (`IS_COMPONENTS_V2` — `Container`, `TextDisplay`, `Section`, `MediaGallery`, `Separator`, `File`) cannot include legacy `embeds` in the same payload. Mixing both triggers a `400 Bad Request` error from the Discord API.
 
 ---
 
-## ❓ Perguntas Frequentes (FAQ)
+## ❓ Frequently Asked Questions (FAQ)
 
-### 🔒 A extensão executa o meu código ou envia arquivos para fora?
-**Não.** Todo o reconhecimento dos blocos é feito por análise estática local, sem executar o bot e sem ler tokens ou `.env`. O recurso **Preencher com IA** é estritamente sob demanda: só é acionado quando você clica no botão e envia ao provedor de chat configurado no próprio VS Code apenas o resumo textual dos blocos visíveis e os nomes das variáveis a preencher.
+### 🔒 Does the extension execute my code or upload my files?
+**No.** All parsing runs locally via static analysis without executing your bot or reading tokens/`.env` files. **Fill with AI** is strictly on-demand: it only runs when you click the button and sends only a structural summary of the visible blocks and variable names to the chat provider already configured in VS Code (`vscode.lm`).
 
-### ✨ Preciso de uma chave de API para usar o "Preencher com IA"?
-**Não.** A extensão utiliza a IA nativa do VS Code (por exemplo, sua conta já conectada ao GitHub Copilot ou outro provedor compatível). Caso você não tenha nenhum modelo de chat ativo no editor, o botão **Preencher exemplos** continua funcionando 100% offline.
+### ✨ Do I need an API key to use "Fill with AI"?
+**No.** It uses VS Code's built-in `vscode.lm` API (such as your active GitHub Copilot subscription or another compatible provider). If no AI chat model is available, **Fill examples** continues working 100% offline.
 
-### 🧪 Como simulo variáveis dinâmicas ou cores vindas de variáveis?
-Clique no ícone **`{ }`** no topo do painel ou clique direto em qualquer badge `{variavel}` dentro do card. Para cores dinâmicas (ex.: `.setColor(corStatus)`), preencha o campo correspondente com um código hexadecimal como `#57f287` ou `0x57f287` — ou use **Preencher com IA** para gerar automaticamente.
+### 🧪 How do I simulate dynamic variables or color variables?
+Click the **`{ }`** icon in the top bar or click directly on any `{variable}` pill inside the preview. For dynamic colors (e.g., `.setColor(statusColor)`), enter a hex value such as `#57f287` or `0x57f287` — or click **Fill with AI** to generate one automatically.
 
-### 📋 Posso exportar o resultado do preview para testar em um Webhook ou Discohook?
-**Sim.** Clique no botão **Copiar JSON** no cabeçalho de qualquer card (ou na barra superior no modo focado). O payload copiado já inclui os valores preenchidos no Simulador de Variáveis e, no caso de Components V2, adiciona automaticamente `"flags": 32768`.
+### 📋 Can I export the preview to test in a Webhook or Discohook?
+**Yes.** Click **Copy JSON** in any card header (or in the focus bar). The copied payload already includes your simulated variable values and automatically adds `"flags": 32768` for Components V2.
 
-### 🔍 O painel abriu, mas diz que nenhum Embed, Component ou Modal foi detectado
-Verifique os pontos abaixo:
-1. O arquivo aberto deve estar em uma das 12 linguagens suportadas (**TypeScript**, **JavaScript**, **TSX/JSX**, **JSON/JSONC**, **YAML**, **Python**, **Rust**, **Lua**, **Kotlin**, **Go**, **C#**, **Java**, **C++** ou **PHP**) no canto inferior direito do VS Code.
-2. Em arquivos `.json` ou `.yaml`, garanta que a sintaxe esteja válida.
-3. Estruturas retornadas dinamicamente de outros arquivos ou bibliotecas externas ainda não podem ser inferidas entre múltiplos módulos.
+### 🔍 The panel opened, but says no Embed, Component, or Modal was detected
+Check the following:
+1. Ensure the open file uses one of the 12 supported language modes (**TypeScript**, **JavaScript**, **TSX/JSX**, **JSON/JSONC**, **YAML**, **Python**, **Rust**, **Lua**, **Kotlin**, **Go**, **C#**, **Java**, **C++**, or **PHP**) in the bottom-right corner of VS Code.
+2. For `.json` or `.yaml` files, make sure the syntax is valid.
+3. Structures dynamically returned from separate modules cannot currently be inferred across files.
 
-### 🎯 O ícone de preview individual (CodeLens) não aparece acima do código
-Confirme nas configurações do VS Code (`Ctrl+,`) se **`Editor: Code Lens`** (`editor.codeLens`) e **`discordPreview.enableCodeLens`** estão habilitados.
+### 🎯 The inline preview button (CodeLens) is not showing up
+Verify in VS Code Settings (`Ctrl+,`) that both **`Editor: Code Lens`** (`editor.codeLens`) and **`discordPreview.enableCodeLens`** are enabled.
 
-### ⚠️ Por que apareceu um aviso sobre `IS_COMPONENTS_V2` e embeds legados?
-Na API do Discord, mensagens enviadas com a flag `IS_COMPONENTS_V2` (`Container`, `TextDisplay`, `Section`, `MediaGallery`, `Separator`, `File`) não aceitam `embeds` tradicionais na mesma resposta. O aviso ajuda a evitar erros `400 Bad Request` quando o bot estiver rodando.
+### ⚠️ Why did a warning appear about `IS_COMPONENTS_V2` and legacy embeds?
+The Discord API does not allow legacy `embeds` in messages sent with the `IS_COMPONENTS_V2` flag (`Container`, `TextDisplay`, `Section`, `MediaGallery`, `Separator`, `File`). This warning helps prevent `400 Bad Request` errors at runtime.
 
-### 🐛 Encontrei um bug ou quero sugerir suporte a outra biblioteca
-Abra uma issue na [**página de Issues do GitHub**](https://github.com/thekallum/discord-ui-preview/issues) enviando o trecho de código de exemplo que gerou o comportamento inesperado ou a biblioteca que você gostaria de ver suportada.
+### 🐛 Found a bug or want support for another library?
+Open an issue on the [**GitHub Issues page**](https://github.com/thekallum/discord-ui-preview/issues) with a sample snippet reproducing the issue or showing the library syntax you'd like supported.
 
 ---
 
-## <a id="licenca"></a>⚖️ Licença
+## <a id="license"></a>⚖️ License
 
-Este projeto está licenciado sob a **Mozilla Public License 2.0 (MPL-2.0)**.
+This project is licensed under the **Mozilla Public License 2.0 (MPL-2.0)**.
 
-### Resumo:
-* ✅ **Você pode:** Usar comercialmente, modificar, distribuir, usar de forma privada e contar com a concessão de patentes dos contribuidores.
-* ❌ **Você NÃO pode:** Usar o nome, as marcas ou os logotipos do autor sem permissão, nem responsabilizá-lo pelo uso do software.
-* 🏷️ **Obrigatório:** Disponibilizar o código-fonte dos arquivos cobertos pela licença, incluindo as suas modificações, sob a mesma MPL 2.0 (*copyleft* por arquivo), e manter os avisos de licença e de copyright.
-* 🧩 **Flexibilidade:** Você pode combinar o código com arquivos próprios, que podem ter outra licença, desde que cumpra a MPL 2.0 nos arquivos cobertos por ela.
-* 🛡️ **Garantia:** O software é fornecido "como está", sem garantias de qualquer tipo.
+### Summary:
+* ✅ **You may:** Use commercially, modify, distribute, use privately, and receive patent grants from contributors.
+* ❌ **You may NOT:** Use the author's name, trademarks, or logos without permission, or hold the author liable for software usage.
+* 🏷️ **Required:** Disclose source code of covered files (including your modifications) under MPL-2.0 (file-level copyleft) and preserve license and copyright notices.
+* 🧩 **Flexibility:** You may combine covered code with your own files under a different license, provided covered files remain under MPL-2.0.
+* 🛡️ **Warranty:** Provided "as is", without warranty of any kind.
 
 > [!NOTE]
-> Este resumo não substitui a licença. Para ler o texto legal completo, consulte o arquivo [LICENSE](./LICENSE) neste repositório ou a [página oficial da MPL 2.0](https://www.mozilla.org/en-US/MPL/2.0/).
+> This summary is not a substitute for the legal text. Read the full license in [LICENSE](./LICENSE) or on the [official MPL 2.0 page](https://www.mozilla.org/en-US/MPL/2.0/).
 
 ---
 
 <div align="center">
 
-Feito com 💜 por [**Kallum**](https://github.com/thekallum)
+Made with 💜 by [**Kallum**](https://github.com/thekallum)
 
 </div>

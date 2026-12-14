@@ -7,6 +7,11 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-14
+
+### Alterado
+- **Documentação bilíngue (`README.md` e `README.pt-br.md`):** tradução do `README.md` principal para inglês (padrão no GitHub e VS Code Marketplace), criação do `README.pt-br.md` em português com botões seletores de idioma no topo e exclusão do arquivo secundário no `.vscodeignore`.
+
 ## [1.1.0] - 2026-12-14
 
 ### Adicionado
@@ -131,6 +136,7 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/lang/pt-BR/).
 - **Validação em tempo real da API do Discord:** alertas automáticos para limites de caracteres em embeds (título, descrição, fields e soma total de 6000), limite de 10 embeds por mensagem, limite de 5 botões por `ActionRow` e conflito entre `IS_COMPONENTS_V2` e embeds legados.
 
 [Unreleased]: https://github.com/thekallum/discord-ui-preview/compare/v1.1.0...HEAD
+[1.1.1]: https://github.com/thekallum/discord-ui-preview/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/thekallum/discord-ui-preview/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/thekallum/discord-ui-preview/compare/v0.9.0...v1.0.0
 [0.9.0]: https://github.com/thekallum/discord-ui-preview/compare/v0.8.0...v0.9.0
