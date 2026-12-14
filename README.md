@@ -3,14 +3,16 @@
 
 # 🎨 Discord UI Live Preview
 
-[![English](https://img.shields.io/badge/English-5865F2?style=for-the-badge)](https://github.com/thekallum/discord-ui-preview/blob/main/README.md)
-[![Português (BR)](https://img.shields.io/badge/Portugu%C3%AAs_(BR)-2B2D31?style=for-the-badge)](https://github.com/thekallum/discord-ui-preview/blob/main/README.pt-br.md)
+[![EN](https://img.shields.io/badge/EN-6366F1?style=for-the-badge&logo=data:image/svg%2Bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyMCAxNCI%2BPGNsaXBQYXRoIGlkPSJjIj48cmVjdCB3aWR0aD0iMjAiIGhlaWdodD0iMTQiIHJ4PSIyIi8%2BPC9jbGlwUGF0aD48ZyBjbGlwLXBhdGg9InVybCgjYykiPjxyZWN0IHdpZHRoPSIyMCIgaGVpZ2h0PSIxNCIgZmlsbD0iI2IyMjIzNCIvPjxwYXRoIGQ9Ik0wIDNoMjBNMCA3aDIwTTAgMTFoMjAiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSIyIi8%2BPHJlY3Qgd2lkdGg9IjkiIGhlaWdodD0iOCIgZmlsbD0iIzNjM2I2ZSIvPjxwYXRoIGQ9Ik0yIDJoMW0zIDBoMU00IDRoMU0yIDZoMW0zIDBoMSIgc3Ryb2tlPSIjZmZmIi8%2BPC9nPjwvc3ZnPg==)](./README.md)
+[![PT-BR](https://img.shields.io/badge/PT--BR-2D2D2D?style=for-the-badge&logo=data:image/svg%2Bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyMCAxNCI%2BPHJlY3Qgd2lkdGg9IjIwIiBoZWlnaHQ9IjE0IiByeD0iMiIgZmlsbD0iIzAwOWMzYiIvPjxwb2x5Z29uIHBvaW50cz0iMTAsMiAxOCw3IDEwLDEyIDIsNyIgZmlsbD0iI2ZmZGYwMCIvPjxjaXJjbGUgY3g9IjEwIiBjeT0iNyIgcj0iMi44IiBmaWxsPSIjMDAyNzc2Ii8%2BPC9zdmc%2B)](./README.pt-BR.md)
 
-[![VS Code Marketplace](https://img.shields.io/badge/VS_Code_Marketplace-Install-007ACC?style=for-the-badge)](https://marketplace.visualstudio.com/items?itemName=thekallum.embed-ui-preview)
-[![Version](https://img.shields.io/github/package-json/v/thekallum/discord-ui-preview?label=Version&logo=github&style=for-the-badge&color=5865F2)](https://marketplace.visualstudio.com/items?itemName=thekallum.embed-ui-preview)
-![Languages](https://img.shields.io/badge/Languages-12_Supported-3178C6?style=for-the-badge)
-![Localization](https://img.shields.io/badge/UI-EN%20%7C%20PT--BR-57F287?style=for-the-badge)
-![License: MPL 2.0](https://img.shields.io/badge/License-MPL_2.0-8A2BE2?logo=mozilla&logoColor=white&style=for-the-badge)
+[![VS Code Marketplace](https://img.shields.io/badge/VS%20CODE%20MARKETPLACE-INSTALL-007ACC?style=for-the-badge&logo=data:image/svg%2Bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0iI2ZmZiI%2BPHBhdGggZmlsbC1ydWxlPSJldmVub2RkIiBkPSJNMTggMUw3IDEwLjUgMi41IDcgMSA4LjIgNC44IDEyIDEgMTUuOCAyLjUgMTcgNyAxMy41IDE4IDIzbDUtMi40VjMuNEwxOCAxek0xOCA2LjV2MTFMMTEuMiAxMnoiLz48L3N2Zz4=)](https://marketplace.visualstudio.com/)
+[![Version](https://img.shields.io/badge/VERSION-V1.1.1-6366F1?style=for-the-badge&logo=github&logoColor=white)](https://github.com/SEU-USUARIO/SEU-REPO/releases)
+
+![Languages](https://img.shields.io/badge/LANGUAGES-12%20SUPPORTED-2582C6?style=for-the-badge&logo=data:image/svg%2Bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjIuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cGF0aCBkPSJNOCA3bC01IDUgNSA1TTE2IDdsNSA1LTUgNU0xNCA0bC00IDE2Ii8%2BPC9zdmc%2B)
+![UI](https://img.shields.io/badge/UI-EN%20%7C%20PT--BR-4ADE80?style=for-the-badge&logo=data:image/svg%2Bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjIiPjxjaXJjbGUgY3g9IjEyIiBjeT0iMTIiIHI9IjkiLz48ZWxsaXBzZSBjeD0iMTIiIGN5PSIxMiIgcng9IjQiIHJ5PSI5Ii8%2BPHBhdGggZD0iTTMgMTJoMTgiLz48L3N2Zz4=)
+[![License](https://img.shields.io/badge/LICENSE-MPL%202.0-9333EA?style=for-the-badge&logo=mozilla&logoColor=white)](./LICENSE)
+
 
 **Preview, validate, and export Discord Embeds, Components V2, and Modals without leaving VS Code.**
 <br>

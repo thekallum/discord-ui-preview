@@ -7,6 +7,9 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
 ## [Unreleased]
 
+### Alterado
+- **Badges do README:** personalização visual das badges e dos botões de seleção de idioma (`EN` e `PT-BR`).
+
 ## [1.1.1] - 2026-12-14
 
 ### Alterado
