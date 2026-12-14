@@ -1,6 +1,7 @@
 // src/previewPanel.ts
 import * as vscode from 'vscode';
 import * as crypto from 'crypto';
+import { UI_DICTIONARIES } from './i18n';
 import { PreviewWorkspacePayload, VariableMap } from './types';
 
 export type WebviewActionMessage =
@@ -13,7 +14,8 @@ export type WebviewActionMessage =
   | { type: 'updateVariables'; variables: VariableMap }
   | { type: 'aiFillVariables'; keys: string[]; viewMode: 'single' | 'all' }
   | { type: 'savePreset' }
-  | { type: 'loadPreset' };
+  | { type: 'loadPreset' }
+  | { type: 'copyJson'; json: string };
 
 export class PreviewPanel {
   public static currentPanel: PreviewPanel | undefined;
@@ -83,6 +85,7 @@ export class PreviewPanel {
 
   private getHtml(): string {
     const nonce = crypto.randomBytes(16).toString('base64');
+    const serializedI18n = JSON.stringify(UI_DICTIONARIES).replace(/</g, '\\u003c');
 
     return `<!DOCTYPE html>
 <html lang="pt-BR" data-theme="dark">
@@ -947,7 +950,15 @@ export class PreviewPanel {
       display: flex;
       align-items: center;
       justify-content: center;
+      overflow: hidden;
       user-select: none;
+    }
+
+    .avatar img {
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      object-fit: cover;
     }
 
     .msg-header {
@@ -1317,6 +1328,103 @@ export class PreviewPanel {
       white-space: nowrap;
     }
 
+    /* Discord Modal Preview */
+    .dc-modal {
+      width: min(440px, 100%);
+      border-radius: 8px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-card);
+      overflow: hidden;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.24);
+    }
+
+    .dc-modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border-header);
+    }
+
+    .dc-modal-title {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text-strong);
+      word-break: break-word;
+    }
+
+    .dc-modal-badge {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: rgba(88, 101, 242, 0.24);
+      color: var(--mention-text);
+      letter-spacing: 0.04em;
+      flex-shrink: 0;
+    }
+
+    .dc-modal-body {
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .dc-text-input-field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      width: 100%;
+    }
+
+    .dc-text-input-label {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      color: var(--text-muted);
+    }
+
+    .dc-text-input-req {
+      color: #da373c;
+      margin-left: 3px;
+    }
+
+    .dc-text-input,
+    .dc-textarea {
+      width: 100%;
+      border-radius: 5px;
+      border: 1px solid var(--border-input);
+      background: var(--bg-input);
+      color: var(--text-strong);
+      font-family: inherit;
+      font-size: 14px;
+      padding: 9px 10px;
+      outline: none;
+    }
+
+    .dc-text-input:focus,
+    .dc-textarea:focus {
+      border-color: var(--accent-default);
+    }
+
+    .dc-textarea {
+      min-height: 88px;
+      resize: vertical;
+    }
+
+    .dc-modal-footer {
+      display: flex;
+      justify-content: flex-end;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 16px;
+      background: var(--bg-tabs);
+      border-top: 1px solid var(--border-header);
+    }
+
     .action-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 2px; width: 100%; }
 
     .dc-btn {
@@ -1410,7 +1518,7 @@ export class PreviewPanel {
     <section class="var-drawer" id="varDrawer" aria-label="Simulador de Variáveis">
       <div class="var-drawer-head">
         <div class="var-drawer-title">
-          <span>Simulador de Variáveis</span>
+          <span id="varDrawerTitleText">Simulador de Variáveis</span>
           <span class="var-drawer-sub" id="varDrawerSub">0 detectadas</span>
         </div>
         <div class="dock-switch" id="dockSwitch" role="group" aria-label="Posição do simulador">
@@ -1444,7 +1552,7 @@ export class PreviewPanel {
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>
           </svg>
-          <span class="btn-label">Preencher exemplos</span>
+          <span class="btn-label" id="autoFillLabel">Preencher exemplos</span>
         </button>
         <button class="mini-btn" id="clearVarsBtn" title="Limpa todos os valores simulados" aria-label="Limpar">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -1452,13 +1560,13 @@ export class PreviewPanel {
             <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/>
             <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
           </svg>
-          <span class="btn-label">Limpar</span>
+          <span class="btn-label" id="clearVarsLabel">Limpar</span>
         </button>
         <button class="mini-btn" id="loadPresetBtn" style="display:none" title="Carrega .discord-preview.json do workspace" aria-label="Carregar .json">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>
           </svg>
-          <span class="btn-label">Carregar .json</span>
+          <span class="btn-label" id="loadPresetLabel">Carregar .json</span>
         </button>
         <button class="mini-btn" id="savePresetBtn" title="Salva os valores atuais em .discord-preview.json" aria-label="Salvar .json">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -1466,7 +1574,7 @@ export class PreviewPanel {
             <polyline points="17 21 17 13 7 13 7 21"/>
             <polyline points="7 3 7 8 15 8"/>
           </svg>
-          <span class="btn-label">Salvar .json</span>
+          <span class="btn-label" id="savePresetLabel">Salvar .json</span>
         </button>
       </div>
 
@@ -1480,7 +1588,7 @@ export class PreviewPanel {
             <line x1="12" y1="5" x2="12" y2="19"/>
             <line x1="5" y1="12" x2="19" y2="12"/>
           </svg>
-          <span>Adicionar</span>
+          <span id="addCustomVarLabel">Adicionar</span>
         </button>
       </div>
     </section>
@@ -1492,7 +1600,7 @@ export class PreviewPanel {
       <div class="issues" id="issues"></div>
 
       <main class="chat-scroll" id="stage">
-        <div class="empty">Abra um arquivo suportado (.ts, .js, .py, .go, .cs, .java, .json) para visualizar aqui.</div>
+        <div class="empty">Abra um arquivo suportado (.ts, .js, .py, .go, .cs, .java, .rs, .lua, .php, .kt, .cpp, .json, .yaml) para visualizar aqui.</div>
       </main>
 
       <footer class="input-wrap">
@@ -1510,6 +1618,7 @@ export class PreviewPanel {
 
   <script nonce="${nonce}">
     const vscode = acquireVsCodeApi();
+    const I18N = ${serializedI18n};
 
     const workspaceBodyEl = document.getElementById('workspaceBody');
     const stageEl = document.getElementById('stage');
@@ -1525,17 +1634,23 @@ export class PreviewPanel {
     const varDrawerEl = document.getElementById('varDrawer');
     const varResizerEl = document.getElementById('varResizer');
     const dockSwitchEl = document.getElementById('dockSwitch');
+    const varDrawerTitleTextEl = document.getElementById('varDrawerTitleText');
     const varDrawerSubEl = document.getElementById('varDrawerSub');
     const varGridEl = document.getElementById('varGrid');
     const varAddRowEl = document.getElementById('varAddRow');
     const aiFillBtn = document.getElementById('aiFillBtn');
     const autoFillBtn = document.getElementById('autoFillBtn');
+    const autoFillLabelEl = document.getElementById('autoFillLabel');
     const clearVarsBtn = document.getElementById('clearVarsBtn');
+    const clearVarsLabelEl = document.getElementById('clearVarsLabel');
     const savePresetBtn = document.getElementById('savePresetBtn');
+    const savePresetLabelEl = document.getElementById('savePresetLabel');
     const loadPresetBtn = document.getElementById('loadPresetBtn');
+    const loadPresetLabelEl = document.getElementById('loadPresetLabel');
     const newVarKeyEl = document.getElementById('newVarKey');
     const newVarValEl = document.getElementById('newVarVal');
     const addCustomVarBtn = document.getElementById('addCustomVarBtn');
+    const addCustomVarLabelEl = document.getElementById('addCustomVarLabel');
 
     const SPARKLES_SVG =
       '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
@@ -1590,6 +1705,12 @@ export class PreviewPanel {
         '<polyline points="8 6 2 12 8 18"/>' +
       '</svg>';
 
+    const COPY_SVG =
+      '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+        '<rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>' +
+        '<path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>' +
+      '</svg>';
+
     const FOCUS_SVG =
       '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
         '<circle cx="12" cy="12" r="3"/>' +
@@ -1633,18 +1754,60 @@ export class PreviewPanel {
 
     const savedUi = vscode.getState() || {};
     let uiPrefs = {
-      theme: savedUi.theme === 'light' ? 'light' : 'dark',
+      theme: savedUi.theme === 'light' || savedUi.theme === 'dark' ? savedUi.theme : null,
       dockMode: ['top', 'left', 'right'].includes(savedUi.dockMode) ? savedUi.dockMode : 'top',
       drawerHeight: typeof savedUi.drawerHeight === 'number' ? savedUi.drawerHeight : DEFAULT_DRAWER_HEIGHT,
       drawerWidth: typeof savedUi.drawerWidth === 'number' ? savedUi.drawerWidth : DEFAULT_DRAWER_WIDTH,
     };
+
+    let isMentionHighlighted = false;
+    let isVarDrawerOpen = false;
+    let isAiFilling = false;
+    let viewMode = 'single';
+    let filterQuery = '';
+    let lastVarSignature = '';
+    let lastDefaultThemeSetting = null;
+    let syncTimer = null;
+    let localVariables = {};
+    let workspaceState = {
+      activeUri: null,
+      focusedMessageId: null,
+      variables: {},
+      hasPresetFile: false,
+      files: [],
+      settings: {
+        botName: 'Discord UI Bot',
+        botAvatarUrl: '',
+        defaultTheme: 'auto',
+        enableCodeLens: true,
+      },
+      locale: 'pt-br',
+    };
+
+    function t(key) {
+      const loc = workspaceState.locale === 'en' ? 'en' : 'pt-br';
+      return (I18N[loc] && I18N[loc][key]) || I18N['pt-br'][key] || key;
+    }
+
+    function getDateLocale() {
+      return workspaceState.locale === 'en' ? 'en-US' : 'pt-BR';
+    }
+
+    function resolveActiveTheme() {
+      if (uiPrefs.theme === 'light' || uiPrefs.theme === 'dark') {
+        return uiPrefs.theme;
+      }
+      const setting = workspaceState.settings?.defaultTheme || 'auto';
+      if (setting === 'light' || setting === 'dark') return setting;
+      return document.body.classList.contains('vscode-light') ? 'light' : 'dark';
+    }
 
     function persistUiPrefs() {
       vscode.setState(uiPrefs);
     }
 
     function applyLayoutPrefs() {
-      document.documentElement.dataset.theme = uiPrefs.theme;
+      document.documentElement.dataset.theme = resolveActiveTheme();
       document.documentElement.style.setProperty('--drawer-height', uiPrefs.drawerHeight + 'px');
       document.documentElement.style.setProperty('--drawer-width', uiPrefs.drawerWidth + 'px');
 
@@ -1656,24 +1819,24 @@ export class PreviewPanel {
       });
     }
 
-    let isMentionHighlighted = false;
-    let isVarDrawerOpen = false;
-    let isAiFilling = false;
-    let viewMode = 'single';
-    let filterQuery = '';
-    let lastVarSignature = '';
-    let syncTimer = null;
-    let localVariables = {};
-    let workspaceState = { activeUri: null, focusedMessageId: null, variables: {}, hasPresetFile: false, files: [] };
+    function applyStaticLocaleTexts() {
+      varDrawerTitleTextEl.textContent = t('varSimulator');
+      autoFillLabelEl.textContent = t('autoFill');
+      clearVarsLabelEl.textContent = t('clear');
+      loadPresetLabelEl.textContent = t('loadPreset');
+      savePresetLabelEl.textContent = t('savePreset');
+      addCustomVarLabelEl.textContent = t('addTab');
+      renderAiButton();
+    }
 
     function renderAiButton() {
       aiFillBtn.classList.toggle('loading', isAiFilling);
       if (isAiFilling) {
-        aiFillBtn.innerHTML = SPINNER_SVG + '<span class="btn-label">Gerando...</span>';
-        aiFillBtn.title = 'Gerando valores realistas com IA...';
+        aiFillBtn.innerHTML = SPINNER_SVG + '<span class="btn-label">' + escapeHtml(t('aiGenerating')) + '</span>';
+        aiFillBtn.title = t('aiGenerating');
       } else {
-        aiFillBtn.innerHTML = SPARKLES_SVG + '<span class="btn-label">Preencher com IA</span>';
-        aiFillBtn.title = 'Preenche as variáveis com IA usando o modelo nativo do VS Code (vscode.lm)';
+        aiFillBtn.innerHTML = SPARKLES_SVG + '<span class="btn-label">' + escapeHtml(t('aiFill')) + '</span>';
+        aiFillBtn.title = t('aiFill');
       }
     }
 
@@ -1691,10 +1854,11 @@ export class PreviewPanel {
 
     applyLayoutPrefs();
     updateThemeButton();
-    renderAiButton();
+    applyStaticLocaleTexts();
 
     themeBtn.addEventListener('click', () => {
-      uiPrefs.theme = uiPrefs.theme === 'dark' ? 'light' : 'dark';
+      const current = resolveActiveTheme();
+      uiPrefs.theme = current === 'dark' ? 'light' : 'dark';
       applyLayoutPrefs();
       updateThemeButton();
       persistUiPrefs();
@@ -1908,8 +2072,8 @@ export class PreviewPanel {
       varIndicatorEl.style.display = all.length > 0 ? 'block' : 'none';
       varToggleBtn.classList.toggle('var-active', isVarDrawerOpen || filledCount > 0);
       varToggleBtn.title = all.length > 0
-        ? 'Simulador de Variáveis (' + filledCount + '/' + all.length + (isFocused ? ' neste bloco)' : ' preenchidas)')
-        : (isFocused ? 'Este embed não utiliza variáveis dinâmicas' : 'Simulador de Variáveis e Placeholders');
+        ? t('varSimulator') + ' (' + filledCount + '/' + all.length + (isFocused ? ' neste bloco)' : ' preenchidas)')
+        : (isFocused ? 'Este embed não utiliza variáveis dinâmicas' : t('varSimulator'));
       varDrawerSubEl.textContent =
         detected.length + (isFocused ? ' neste bloco' : ' detectada(s)') + ' • ' + filledCount + ' preenchida(s)';
       clearVarsBtn.title = isFocused
@@ -2065,11 +2229,12 @@ export class PreviewPanel {
     function formatDiscordTimestamp(unixSec, style) {
       const date = new Date(Number(unixSec) * 1000);
       if (Number.isNaN(date.getTime())) return '<t:' + unixSec + (style ? ':' + style : '') + '>';
+      const loc = getDateLocale();
 
       if (style === 'R') {
         const diffSec = Math.round((date.getTime() - Date.now()) / 1000);
         const abs = Math.abs(diffSec);
-        const rtf = new Intl.RelativeTimeFormat('pt-BR', { numeric: 'auto' });
+        const rtf = new Intl.RelativeTimeFormat(loc, { numeric: 'auto' });
         if (abs < 60) return rtf.format(diffSec, 'second');
         if (abs < 3600) return rtf.format(Math.round(diffSec / 60), 'minute');
         if (abs < 86400) return rtf.format(Math.round(diffSec / 3600), 'hour');
@@ -2084,7 +2249,7 @@ export class PreviewPanel {
         f: { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' },
         F: { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' },
       };
-      return new Intl.DateTimeFormat('pt-BR', optsMap[style || 'f'] || optsMap.f).format(date);
+      return new Intl.DateTimeFormat(loc, optsMap[style || 'f'] || optsMap.f).format(date);
     }
 
     function formatInlineMarkdown(escaped) {
@@ -2234,6 +2399,47 @@ export class PreviewPanel {
       );
     }
 
+    function renderTextInput(comp) {
+      const isParagraph = comp.style === 2;
+      const req = comp.required !== false ? '<span class="dc-text-input-req">*</span>' : '';
+      const placeholder = escapeHtml(comp.placeholder || '');
+      const value = escapeHtml(comp.value || '');
+      const label = formatInlineMarkdown(escapeHtml(comp.label || 'Campo'));
+
+      return (
+        '<div class="dc-text-input-field">' +
+          '<label class="dc-text-input-label">' + label + req + '</label>' +
+          (isParagraph
+            ? '<textarea class="dc-textarea" placeholder="' + placeholder + '">' + value + '</textarea>'
+            : '<input class="dc-text-input" type="text" placeholder="' + placeholder + '" value="' + value + '" />') +
+        '</div>'
+      );
+    }
+
+    function renderModal(modal) {
+      const inputsHtml = (modal.components || []).map((row) => {
+        if (row.type === 4) return renderTextInput(row);
+        if (row.type === 1) {
+          return (row.components || []).map((c) => (c.type === 4 ? renderTextInput(c) : renderComponent(c))).join('');
+        }
+        return renderComponent(row);
+      }).join('');
+
+      return (
+        '<div class="dc-modal">' +
+          '<div class="dc-modal-header">' +
+            '<span class="dc-modal-title">' + formatInlineMarkdown(escapeHtml(modal.title || 'Modal')) + '</span>' +
+            '<span class="dc-modal-badge">' + escapeHtml(t('modalTag')) + '</span>' +
+          '</div>' +
+          '<div class="dc-modal-body">' + inputsHtml + '</div>' +
+          '<div class="dc-modal-footer">' +
+            '<button class="dc-btn style-2" type="button">' + escapeHtml(t('modalCancel')) + '</button>' +
+            '<button class="dc-btn style-1" type="button">' + escapeHtml(t('modalSubmit')) + '</button>' +
+          '</div>' +
+        '</div>'
+      );
+    }
+
     function renderComponent(comp) {
       if (!comp || typeof comp.type !== 'number') return '';
 
@@ -2297,6 +2503,10 @@ export class PreviewPanel {
         );
       }
 
+      if (comp.type === 4) {
+        return renderTextInput(comp);
+      }
+
       if (comp.type === 9) {
         const left = (comp.components || []).map(renderComponent).join('');
         const right = comp.accessory ? renderComponent(comp.accessory) : '';
@@ -2345,8 +2555,33 @@ export class PreviewPanel {
       return '';
     }
 
+    function buildDiscordJsonPayload(msg) {
+      if (
+        msg.modals &&
+        msg.modals.length === 1 &&
+        !(msg.embeds && msg.embeds.length) &&
+        !(msg.components && msg.components.length) &&
+        !msg.content
+      ) {
+        return JSON.stringify(msg.modals[0], null, 2);
+      }
+      const out = {};
+      if (msg.content) out.content = msg.content;
+      const hasV2 = (msg.components || []).some((c) => [9, 10, 11, 12, 13, 14, 17].includes(c.type));
+      if (hasV2) out.flags = 32768;
+      if (msg.embeds && msg.embeds.length) out.embeds = msg.embeds;
+      if (msg.components && msg.components.length) out.components = msg.components;
+      if (msg.modals && msg.modals.length) out.modals = msg.modals;
+      return JSON.stringify(out, null, 2);
+    }
+
     function renderMessageCard(file, msg, index, showMetaHeader, showFocusButton) {
       const mentionClass = isMentionHighlighted ? ' mentioned' : '';
+      const botName = workspaceState.settings?.botName || 'Discord UI Bot';
+      const avatarUrl = workspaceState.settings?.botAvatarUrl || '';
+      const avatarHtml = /^https?:\\/\\//i.test(avatarUrl)
+        ? '<img src="' + escapeHtml(avatarUrl) + '" alt="" />'
+        : BOT_AVATAR_SVG;
 
       const metaHtml = showMetaHeader
         ? '<div class="block-meta">' +
@@ -2359,10 +2594,14 @@ export class PreviewPanel {
                 CODE_LINE_SVG +
                 '<span>' + escapeHtml(file.fileName) + ':' + msg.line + '</span>' +
               '</button>' +
+              '<button class="mini-btn" data-action="copyJson" data-uri="' + escapeHtml(file.uri) + '" data-id="' + escapeHtml(msg.id) + '" title="' + escapeHtml(t('copyJson')) + '">' +
+                COPY_SVG +
+                '<span>' + escapeHtml(t('copyJson')) + '</span>' +
+              '</button>' +
               (showFocusButton
                 ? '<button class="mini-btn" data-action="focus" data-id="' + escapeHtml(msg.id) + '" title="Ver apenas este bloco">' +
                     FOCUS_SVG +
-                    '<span>Focar</span>' +
+                    '<span>' + escapeHtml(t('focus')) + '</span>' +
                   '</button>'
                 : '') +
             '</div>' +
@@ -2377,6 +2616,7 @@ export class PreviewPanel {
       const stackHtml = [
         ...(msg.embeds || []).map(renderEmbed),
         ...(msg.components || []).map(renderComponent),
+        ...(msg.modals || []).map(renderModal),
         attachmentsHtml,
       ].filter(Boolean).join('');
 
@@ -2384,9 +2624,9 @@ export class PreviewPanel {
         '<div class="block-card">' +
           metaHtml +
           '<div class="message' + mentionClass + '">' +
-            '<div class="avatar">' + BOT_AVATAR_SVG + '</div>' +
+            '<div class="avatar">' + avatarHtml + '</div>' +
             '<div class="msg-header">' +
-              '<span class="username">Discord UI Bot</span>' +
+              '<span class="username">' + escapeHtml(botName) + '</span>' +
               '<span class="app-badge">APP</span>' +
               '<span class="timestamp">' + formatNow() + '</span>' +
             '</div>' +
@@ -2416,11 +2656,15 @@ export class PreviewPanel {
               '<div class="block-meta-right">' +
                 '<button class="line-badge" data-action="revealLine" data-uri="' + escapeHtml(file.uri) + '" data-line="' + found.line + '" title="Ir para a linha ' + found.line + ' no editor">' +
                   CODE_LINE_SVG +
-                  '<span>Linha ' + found.line + '</span>' +
+                  '<span>' + escapeHtml(t('line')) + ' ' + found.line + '</span>' +
+                '</button>' +
+                '<button class="mini-btn" data-action="copyJson" data-uri="' + escapeHtml(file.uri) + '" data-id="' + escapeHtml(found.id) + '" title="' + escapeHtml(t('copyJson')) + '">' +
+                  COPY_SVG +
+                  '<span>' + escapeHtml(t('copyJson')) + '</span>' +
                 '</button>' +
                 '<button class="mini-btn" data-action="clearFocus" title="Exibir todos os blocos do arquivo">' +
                   LIST_ALL_SVG +
-                  '<span>Ver todos (' + msgs.length + ')</span>' +
+                  '<span>' + escapeHtml(t('viewAll')) + ' (' + msgs.length + ')</span>' +
                 '</button>' +
               '</div>';
             return;
@@ -2445,6 +2689,8 @@ export class PreviewPanel {
     }
 
     function renderWorkspace() {
+      applyStaticLocaleTexts();
+
       const files = workspaceState.files || [];
       if (files.length <= 1 && viewMode === 'all') viewMode = 'single';
 
@@ -2453,7 +2699,7 @@ export class PreviewPanel {
         tabsHtml.push(
           '<button class="file-tab ' + (viewMode === 'all' ? 'active' : '') + '" data-action="viewAll" title="Exibir todos os arquivos monitorados">' +
             LAYERS_SVG +
-            '<span>Todos</span>' +
+            '<span>' + escapeHtml(t('allTabs')) + '</span>' +
             '<span class="tab-count">' + files.length + '</span>' +
           '</button>'
         );
@@ -2477,18 +2723,18 @@ export class PreviewPanel {
       tabsHtml.push(
         '<button class="add-file-btn" data-action="addFiles" title="Adicionar arquivos do workspace">' +
           PLUS_SVG +
-          '<span>Adicionar</span>' +
+          '<span>' + escapeHtml(t('addTab')) + '</span>' +
         '</button>'
       );
       fileTabsEl.innerHTML = tabsHtml.join('');
 
       if (!files.length) {
         channelNameEl.textContent = 'preview-ui';
-        inputPlaceholderEl.textContent = 'Conversar em #preview-ui';
+        inputPlaceholderEl.textContent = t('chatPlaceholderPrefix') + 'preview-ui';
         issuesEl.innerHTML = '';
         subBarEl.classList.remove('visible');
         renderVarDrawer(false);
-        stageEl.innerHTML = '<div class="empty">Nenhum arquivo monitorado. Abra um arquivo ou clique em "Adicionar" acima.</div>';
+        stageEl.innerHTML = '<div class="empty">' + escapeHtml(t('emptyFile')) + '</div>';
         return;
       }
 
@@ -2496,11 +2742,11 @@ export class PreviewPanel {
 
       if (viewMode === 'all') {
         channelNameEl.textContent = 'todos-os-arquivos (' + files.length + ')';
-        inputPlaceholderEl.textContent = 'Visualizando ' + files.length + ' arquivos simultaneamente';
+        inputPlaceholderEl.textContent = t('viewingAllPrefix') + ' ' + files.length;
       } else {
         const slug = toChannelSlug(targetFiles[0].fileName);
         channelNameEl.textContent = slug;
-        inputPlaceholderEl.textContent = 'Conversar em #' + slug;
+        inputPlaceholderEl.textContent = t('chatPlaceholderPrefix') + slug;
       }
 
       renderVarDrawer(false);
@@ -2550,17 +2796,18 @@ export class PreviewPanel {
             '<div class="empty">' +
               (q
                 ? 'Nenhum bloco encontrado para "' + escapeHtml(filterQuery) + '".'
-                : 'Nenhum Embed ou Component V2 detectado em ' + escapeHtml(file.fileName) + '.') +
+                : escapeHtml(t('emptyNoBlocks')) + ' ' + escapeHtml(file.fileName) + '.') +
             '</div>'
           );
         } else {
           const isFocused = Boolean(viewMode === 'single' && workspaceState.focusedMessageId && msgs.length === 1);
-          const showMeta = !isFocused && (allMsgs.length > 1 || viewMode === 'all');
+          const showMeta = !isFocused;
+          const showFocusBtn = viewMode === 'single' && allMsgs.length > 1;
           sections.push(
             msgs
               .map((msg) => {
                 const origIndex = allMsgs.indexOf(msg);
-                return renderMessageCard(file, msg, origIndex, showMeta, viewMode === 'single');
+                return renderMessageCard(file, msg, origIndex, showMeta, showFocusBtn);
               })
               .join('')
           );
@@ -2568,6 +2815,14 @@ export class PreviewPanel {
       }
 
       stageEl.innerHTML = sections.join('');
+    }
+
+    function dispatchCopyJson(uri, msgId) {
+      const file = (workspaceState.files || []).find((f) => f.uri === uri);
+      const msg = file?.preview?.messages?.find((m) => m.id === msgId);
+      if (msg) {
+        vscode.postMessage({ type: 'copyJson', json: buildDiscordJsonPayload(msg) });
+      }
     }
 
     fileTabsEl.addEventListener('click', (event) => {
@@ -2618,6 +2873,8 @@ export class PreviewPanel {
           uri: target.dataset.uri,
           line: Number(target.dataset.line),
         });
+      } else if (target.dataset.action === 'copyJson') {
+        dispatchCopyJson(target.dataset.uri, target.dataset.id);
       }
     });
 
@@ -2634,6 +2891,8 @@ export class PreviewPanel {
           uri: target.dataset.uri,
           line: Number(target.dataset.line),
         });
+      } else if (action === 'copyJson' && target.dataset.uri && target.dataset.id) {
+        dispatchCopyJson(target.dataset.uri, target.dataset.id);
       } else if (action === 'focus' && target.dataset.id) {
         workspaceState.focusedMessageId = target.dataset.id;
         vscode.postMessage({ type: 'focusMessage', messageId: target.dataset.id });
@@ -2665,6 +2924,14 @@ export class PreviewPanel {
         if (msg.payload.variables) {
           localVariables = { ...msg.payload.variables };
         }
+        const incomingDefaultTheme = msg.payload.settings?.defaultTheme || 'auto';
+        if (lastDefaultThemeSetting !== null && lastDefaultThemeSetting !== incomingDefaultTheme) {
+          uiPrefs.theme = null;
+          persistUiPrefs();
+        }
+        lastDefaultThemeSetting = incomingDefaultTheme;
+        applyLayoutPrefs();
+        updateThemeButton();
         if (workspaceState.focusedMessageId) {
           viewMode = 'single';
         }

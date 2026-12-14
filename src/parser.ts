@@ -4,7 +4,10 @@ import {
   DiscordAttachment,
   DiscordComponent,
   DiscordEmbed,
+  DiscordMediaGalleryItem,
   DiscordMessageBlock,
+  DiscordModal,
+  DiscordSelectOption,
   ParsedPreview,
 } from './types';
 import {
@@ -16,14 +19,19 @@ import {
   isLikelyAttachment,
   isLikelyComponent,
   isLikelyEmbed,
+  isLikelyModal,
   isMessagePayload,
   normalizeAttachment,
-  stripJsonComments,
+  SELECT_COMPONENT_TYPES,
+  TEXT_INPUT_STYLES,
   toMessageBlock,
 } from './parsers/shared';
 import { parsePythonDocument } from './parsers/pythonParser';
-import { parseGoDocument } from './parsers/goParser';
-import { parseCSharpOrJavaDocument } from './parsers/csharpJavaParser';
+import { parseWithDataEngine } from './parsers/engines/dataEngine';
+import { parseWithBuilderEngine } from './parsers/engines/builderEngine';
+import { parseWithStructEngine } from './parsers/engines/structEngine';
+import { BUILDER_PROFILES } from './parsers/profiles/builders';
+import { STRUCT_PROFILES } from './parsers/profiles/structs';
 
 interface SymbolEntry {
   name: string;
@@ -31,6 +39,7 @@ interface SymbolEntry {
     | 'primitive'
     | 'embed'
     | 'component'
+    | 'modal'
     | 'attachment'
     | 'embedArray'
     | 'componentArray'
@@ -49,10 +58,22 @@ const TEXT_OBJECT_KEYS = new Set([
   'value',
   'text',
   'label',
+  'placeholder',
+  'custom_id',
+  'customId',
   'url',
   'icon_url',
   'iconURL',
 ]);
+
+const SELECT_BUILDER_TYPES: Record<string, number> = {
+  StringSelectMenuBuilder: 3,
+  SelectMenuBuilder: 3,
+  UserSelectMenuBuilder: 5,
+  RoleSelectMenuBuilder: 6,
+  MentionableSelectMenuBuilder: 7,
+  ChannelSelectMenuBuilder: 8,
+};
 
 function findSymbolBefore(symbols: SymbolEntry[], name: string, pos: number): SymbolEntry | undefined {
   let best: SymbolEntry | undefined;
@@ -64,20 +85,62 @@ function findSymbolBefore(symbols: SymbolEntry[], name: string, pos: number): Sy
   return best;
 }
 
+function wrapStandaloneComponent(comp: DiscordComponent): DiscordComponent {
+  if (comp.type === 2 || SELECT_COMPONENT_TYPES.has(comp.type)) {
+    return { type: 1, components: [comp] };
+  }
+  return comp;
+}
+
 export function parseDocument(text: string, languageId: string): ParsedPreview {
-  if (languageId === 'json' || languageId === 'jsonc') {
-    return parseJsonDocument(text);
+  const lang = languageId.toLowerCase();
+
+  // Motor de Dados (JSON, JSONC, YAML)
+  if (lang === 'json' || lang === 'jsonc') {
+    return parseWithDataEngine(text, 'json');
   }
-  if (languageId === 'python') {
-    return parsePythonDocument(text);
-  }
-  if (languageId === 'go') {
-    return parseGoDocument(text);
-  }
-  if (languageId === 'csharp' || languageId === 'java') {
-    return parseCSharpOrJavaDocument(text);
+  if (lang === 'yaml' || lang === 'yml') {
+    return parseWithDataEngine(text, 'yaml');
   }
 
+  // Parser especializado para Python
+  if (lang === 'python') {
+    return parsePythonDocument(text);
+  }
+
+  // Motor de Builders (Java, C#, Rust, C++)
+  if (lang === 'java') {
+    return parseWithBuilderEngine(text, BUILDER_PROFILES.java);
+  }
+  if (lang === 'csharp' || lang === 'cs') {
+    return parseWithBuilderEngine(text, BUILDER_PROFILES.csharp);
+  }
+  if (lang === 'rust' || lang === 'rs') {
+    return parseWithBuilderEngine(text, BUILDER_PROFILES.rust);
+  }
+  if (lang === 'cpp' || lang === 'c++' || lang === 'cc' || lang === 'hpp') {
+    return parseWithBuilderEngine(text, BUILDER_PROFILES.cpp);
+  }
+
+  // Motor de Estruturas / Tabelas (Go, Lua, PHP)
+  if (lang === 'go') {
+    return parseWithStructEngine(text, STRUCT_PROFILES.go);
+  }
+  if (lang === 'lua') {
+    return parseWithStructEngine(text, STRUCT_PROFILES.lua);
+  }
+  if (lang === 'php') {
+    return parseWithStructEngine(text, STRUCT_PROFILES.php);
+  }
+
+  // Híbrido para Kotlin (JDA builders + Kord DSL)
+  if (lang === 'kotlin' || lang === 'kt') {
+    const fromBuilders = parseWithBuilderEngine(text, BUILDER_PROFILES.kotlin);
+    const fromDsl = parseWithStructEngine(text, STRUCT_PROFILES.kotlin);
+    return finalizePreview([...fromBuilders.messages, ...fromDsl.messages]);
+  }
+
+  // Parser AST dedicado para TypeScript / JavaScript
   const scriptKindMap: Record<string, ts.ScriptKind> = {
     typescript: ts.ScriptKind.TS,
     typescriptreact: ts.ScriptKind.TSX,
@@ -90,7 +153,7 @@ export function parseDocument(text: string, languageId: string): ParsedPreview {
     text,
     ts.ScriptTarget.Latest,
     true,
-    scriptKindMap[languageId] ?? ts.ScriptKind.TS
+    scriptKindMap[lang] ?? ts.ScriptKind.TS
   );
 
   const getLine = (node: ts.Node) =>
@@ -99,7 +162,7 @@ export function parseDocument(text: string, languageId: string): ParsedPreview {
   const symbols: SymbolEntry[] = [];
   const symbolInitializerNodes = new Set<ts.Node>();
 
-  // Passagem 1: coleta primitivas locais, embeds, componentes e anexos com posição
+  // Passagem 1: coleta primitivas locais, embeds, componentes, modals e anexos com posição
   const collectSymbols = (node: ts.Node) => {
     if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer) {
       const name = node.name.text;
@@ -109,6 +172,9 @@ export function parseDocument(text: string, languageId: string): ParsedPreview {
 
       if (typeof val === 'string' || typeof val === 'number' || typeof val === 'boolean') {
         symbols.push({ name, kind: 'primitive', data: val, pos, line, used: true });
+      } else if (isLikelyModal(val)) {
+        symbols.push({ name, kind: 'modal', data: val, pos, line, used: false });
+        symbolInitializerNodes.add(node.initializer);
       } else if (isLikelyEmbed(val)) {
         symbols.push({ name, kind: 'embed', data: val, pos, line, used: false });
         symbolInitializerNodes.add(node.initializer);
@@ -152,15 +218,15 @@ export function parseDocument(text: string, languageId: string): ParsedPreview {
           : undefined;
       const val = astToValue(node, symbols, pos);
 
-      if (isMessagePayload(val)) {
-        const msg = toMessageBlock(val, line, seq++, varName);
+      if (isMessagePayload(val) || isLikelyModal(val)) {
+        const msg = toMessageBlock(val as Record<string, unknown>, line, seq++, varName);
         if (msg) {
           messages.push(msg);
           return;
         }
       }
       if (isLikelyComponent(val)) {
-        const block = { embeds: [], components: [val], files: [] };
+        const block = { embeds: [], components: [wrapStandaloneComponent(val)], files: [] };
         messages.push({
           id: `ts-comp-${line}-${seq}`,
           label: deriveBlockLabel(block, varName, seq++),
@@ -196,10 +262,19 @@ export function parseDocument(text: string, languageId: string): ParsedPreview {
           });
           return;
         }
+        if (built.kind === 'modal') {
+          const block = { embeds: [], components: [], files: [], modals: [built.data as DiscordModal] };
+          messages.push({
+            id: `ts-b-modal-${line}-${seq}`,
+            label: deriveBlockLabel(block, undefined, seq++),
+            line,
+            ...block,
+          });
+          return;
+        }
         if (built.kind === 'component') {
           const comp = built.data as DiscordComponent;
-          const normalized = comp.type === 2 ? { type: 1, components: [comp] } : comp;
-          const block = { embeds: [], components: [normalized], files: [] };
+          const block = { embeds: [], components: [wrapStandaloneComponent(comp)], files: [] };
           messages.push({
             id: `ts-b-comp-${line}-${seq}`,
             label: deriveBlockLabel(block, undefined, seq++),
@@ -238,10 +313,17 @@ export function parseDocument(text: string, languageId: string): ParsedPreview {
         line: entry.line,
         ...block,
       });
+    } else if (entry.kind === 'modal') {
+      const block = { embeds: [], components: [], files: [], modals: [entry.data as DiscordModal] };
+      messages.push({
+        id: `ts-var-modal-${entry.line}-${seq}`,
+        label: deriveBlockLabel(block, entry.name, seq++),
+        line: entry.line,
+        ...block,
+      });
     } else if (entry.kind === 'component') {
       const comp = entry.data as DiscordComponent;
-      const normalized = comp.type === 2 ? { type: 1, components: [comp] } : comp;
-      const block = { embeds: [], components: [normalized], files: [] };
+      const block = { embeds: [], components: [wrapStandaloneComponent(comp)], files: [] };
       messages.push({
         id: `ts-var-comp-${entry.line}-${seq}`,
         label: deriveBlockLabel(block, entry.name, seq++),
@@ -284,48 +366,6 @@ export function parseDocument(text: string, languageId: string): ParsedPreview {
   }
 
   return finalizePreview(messages);
-}
-
-function parseJsonDocument(text: string): ParsedPreview {
-  try {
-    const parsed = JSON.parse(stripJsonComments(text));
-    const messages: DiscordMessageBlock[] = [];
-    let seq = 1;
-
-    if (Array.isArray(parsed)) {
-      for (const item of parsed) {
-        if (isMessagePayload(item)) {
-          const block = toMessageBlock(item, 1, seq++);
-          if (block) messages.push(block);
-        } else if (isLikelyEmbed(item)) {
-          const block = { embeds: [item], components: [], files: [] };
-          messages.push({ id: `json-embed-${seq}`, label: deriveBlockLabel(block, undefined, seq++), line: 1, ...block });
-        } else if (isLikelyComponent(item)) {
-          const block = { embeds: [], components: [item], files: [] };
-          messages.push({ id: `json-comp-${seq}`, label: deriveBlockLabel(block, undefined, seq++), line: 1, ...block });
-        }
-      }
-    } else if (isMessagePayload(parsed)) {
-      const block = toMessageBlock(parsed, 1, seq++);
-      if (block) messages.push(block);
-    } else if (isLikelyComponent(parsed)) {
-      const block = { embeds: [], components: [parsed], files: [] };
-      messages.push({ id: `json-comp-${seq}`, label: deriveBlockLabel(block, undefined, seq++), line: 1, ...block });
-    } else if (isLikelyEmbed(parsed)) {
-      const block = { embeds: [parsed], components: [], files: [] };
-      messages.push({ id: `json-embed-${seq}`, label: deriveBlockLabel(block, undefined, seq++), line: 1, ...block });
-    }
-
-    return finalizePreview(messages);
-  } catch {
-    return {
-      messages: [],
-      embeds: [],
-      components: [],
-      placeholders: [],
-      issues: [{ severity: 'warning', message: 'JSON incompleto ou com erro de sintaxe.' }],
-    };
-  }
 }
 
 function astToText(node: ts.Expression | undefined, symbols: SymbolEntry[], pos: number): string | undefined {
@@ -427,6 +467,7 @@ function astToValue(node: ts.Expression, symbols: SymbolEntry[], pos: number): u
     const key = node.name.text;
     if (target === 'ComponentType' && key in COMPONENT_TYPES) return COMPONENT_TYPES[key];
     if (target === 'ButtonStyle' && key in BUTTON_STYLES) return BUTTON_STYLES[key];
+    if (target === 'TextInputStyle' && key in TEXT_INPUT_STYLES) return TEXT_INPUT_STYLES[key];
     if (target === 'Colors' && key.toLowerCase() in DISCORD_COLORS) return DISCORD_COLORS[key.toLowerCase()];
     if (target === 'SeparatorSpacingSize') return key === 'Large' ? 2 : 1;
   }
@@ -466,7 +507,10 @@ function extractBuilderChain(
   node: ts.CallExpression,
   symbols: SymbolEntry[],
   pos: number
-): { kind: 'embed' | 'component' | 'attachment'; data: DiscordEmbed | DiscordComponent | DiscordAttachment } | null {
+): {
+  kind: 'embed' | 'component' | 'modal' | 'attachment' | 'option' | 'galleryItem';
+  data: DiscordEmbed | DiscordComponent | DiscordModal | DiscordAttachment | DiscordSelectOption | DiscordMediaGalleryItem;
+} | null {
   const calls: Array<{ method: string; rawArgs: readonly ts.Expression[]; args: unknown[] }> = [];
   let current: ts.Expression = node;
 
@@ -521,6 +565,114 @@ function extractBuilderChain(
       }
     }
     return { kind: 'embed', data: embed };
+  }
+
+  if (className === 'ModalBuilder') {
+    const modal: DiscordModal = { title: 'Modal', components: [] };
+    for (const { method, rawArgs, args } of calls) {
+      if (method === 'setTitle') modal.title = astToText(rawArgs[0], symbols, pos) ?? 'Modal';
+      if (method === 'setCustomId') modal.custom_id = astToText(rawArgs[0], symbols, pos);
+      if (method === 'addComponents') {
+        const flat = args.flat().filter((item): item is DiscordComponent => isLikelyComponent(item));
+        for (const item of flat) {
+          modal.components.push(item.type === 4 ? { type: 1, components: [item] } : item);
+        }
+      }
+    }
+    return { kind: 'modal', data: modal };
+  }
+
+  if (className === 'TextInputBuilder') {
+    const inp: DiscordComponent = { type: 4, style: 1 };
+    for (const { method, rawArgs, args } of calls) {
+      if (method === 'setCustomId') inp.custom_id = astToText(rawArgs[0], symbols, pos);
+      if (method === 'setLabel') inp.label = astToText(rawArgs[0], symbols, pos);
+      if (method === 'setStyle' && typeof args[0] === 'number') inp.style = args[0];
+      if (method === 'setPlaceholder') inp.placeholder = astToText(rawArgs[0], symbols, pos);
+      if (method === 'setValue') inp.value = astToText(rawArgs[0], symbols, pos);
+      if (method === 'setRequired' && typeof args[0] === 'boolean') inp.required = args[0];
+      if (method === 'setMinLength' && typeof args[0] === 'number') inp.min_length = args[0];
+      if (method === 'setMaxLength' && typeof args[0] === 'number') inp.max_length = args[0];
+    }
+    return { kind: 'component', data: inp };
+  }
+
+  if (className === 'StringSelectMenuOptionBuilder') {
+    const opt: DiscordSelectOption = { label: '' };
+    for (const { method, rawArgs, args } of calls) {
+      if (method === 'setLabel') opt.label = astToText(rawArgs[0], symbols, pos) ?? '';
+      if (method === 'setValue') opt.value = astToText(rawArgs[0], symbols, pos);
+      if (method === 'setDescription') opt.description = astToText(rawArgs[0], symbols, pos);
+      if (method === 'setEmoji') opt.emoji = astToText(rawArgs[0], symbols, pos);
+      if (method === 'setDefault' && typeof args[0] === 'boolean') opt.default = args[0];
+    }
+    return { kind: 'option', data: opt };
+  }
+
+  if (className in SELECT_BUILDER_TYPES) {
+    const sel: DiscordComponent = { type: SELECT_BUILDER_TYPES[className] };
+    for (const { method, rawArgs, args } of calls) {
+      if (method === 'setCustomId') sel.custom_id = astToText(rawArgs[0], symbols, pos);
+      if (method === 'setPlaceholder') sel.placeholder = astToText(rawArgs[0], symbols, pos);
+      if (method === 'setMinValues' && typeof args[0] === 'number') sel.min_values = args[0];
+      if (method === 'setMaxValues' && typeof args[0] === 'number') sel.max_values = args[0];
+      if (method === 'setDisabled' && typeof args[0] === 'boolean') sel.disabled = args[0];
+      if (method === 'addOptions' || method === 'setOptions') {
+        const flat = args
+          .flat()
+          .filter((item): item is DiscordSelectOption => Boolean(item && typeof item === 'object' && 'label' in item));
+        sel.options = method === 'setOptions' ? flat : [...(sel.options ?? []), ...flat];
+      }
+    }
+    return { kind: 'component', data: sel };
+  }
+
+  if (className === 'MediaGalleryItemBuilder') {
+    const item: DiscordMediaGalleryItem = { media: { url: '' } };
+    for (const { method, rawArgs, args } of calls) {
+      if (method === 'setURL') item.media = { url: astToText(rawArgs[0], symbols, pos) ?? '' };
+      if (method === 'setDescription') item.description = astToText(rawArgs[0], symbols, pos);
+      if (method === 'setSpoiler' && typeof args[0] === 'boolean') item.spoiler = args[0];
+    }
+    return { kind: 'galleryItem', data: item };
+  }
+
+  if (className === 'MediaGalleryBuilder') {
+    const gallery: DiscordComponent = { type: 12, items: [] };
+    for (const { method, args } of calls) {
+      if (method === 'addItems') {
+        const flat = args.flat().filter((it): it is DiscordMediaGalleryItem => {
+          return Boolean(it && typeof it === 'object' && 'media' in it);
+        });
+        gallery.items?.push(...flat);
+      }
+    }
+    return { kind: 'component', data: gallery };
+  }
+
+  if (className === 'SectionBuilder') {
+    const section: DiscordComponent = { type: 9, components: [] };
+    for (const { method, args } of calls) {
+      if (method === 'addTextDisplayComponents') {
+        const flat = args.flat().filter((item): item is DiscordComponent => isLikelyComponent(item));
+        section.components?.push(...flat);
+      } else if (method === 'setButtonAccessory' || method === 'setThumbnailAccessory') {
+        if (isLikelyComponent(args[0])) section.accessory = args[0];
+      }
+    }
+    return { kind: 'component', data: section };
+  }
+
+  if (className === 'ThumbnailBuilder') {
+    const thumb: DiscordComponent = { type: 11 };
+    for (const { method, rawArgs, args } of calls) {
+      if (method === 'setURL') {
+        const url = astToText(rawArgs[0], symbols, pos);
+        if (url) thumb.media = { url };
+      }
+      if (method === 'setSpoiler' && typeof args[0] === 'boolean') thumb.spoiler = args[0];
+    }
+    return { kind: 'component', data: thumb };
   }
 
   if (className === 'ContainerBuilder') {

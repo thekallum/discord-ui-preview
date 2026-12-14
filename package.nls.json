@@ -1,0 +1,12 @@
+{
+  "extension.description": "Real-time live preview for Discord Embeds, Components V2, Modals, and attachments inside VS Code.",
+  "command.open.title": "Embed UI: Open Live Preview",
+  "config.title": "Discord UI Live Preview",
+  "config.botName.description": "Custom bot username displayed in the preview chat.",
+  "config.botAvatarUrl.description": "HTTPS URL for a custom bot avatar image in the preview (leave empty for the default avatar).",
+  "config.enableCodeLens.description": "Show the inline preview CodeLens icon above each Embed, Component, or Modal block.",
+  "config.defaultTheme.description": "Initial color theme used when opening the preview panel.",
+  "config.defaultTheme.auto": "Follow the active VS Code color theme automatically",
+  "config.defaultTheme.dark": "Always start in Discord Dark mode",
+  "config.defaultTheme.light": "Always start in Discord Light mode"
+}

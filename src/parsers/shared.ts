@@ -4,6 +4,7 @@ import {
   DiscordComponent,
   DiscordEmbed,
   DiscordMessageBlock,
+  DiscordModal,
   ParsedPreview,
   ValidationIssue,
   VariableMap,
@@ -13,6 +14,7 @@ export const COMPONENT_TYPES: Record<string, number> = {
   ActionRow: 1,
   Button: 2,
   StringSelect: 3,
+  TextInput: 4,
   UserSelect: 5,
   RoleSelect: 6,
   MentionableSelect: 7,
@@ -34,6 +36,11 @@ export const BUTTON_STYLES: Record<string, number> = {
   Success: 3,
   Danger: 4,
   Link: 5,
+};
+
+export const TEXT_INPUT_STYLES: Record<string, number> = {
+  Short: 1,
+  Paragraph: 2,
 };
 
 export const DISCORD_COLORS: Record<string, number> = {
@@ -67,6 +74,7 @@ export type PrimitiveConst = string | number | boolean;
 export interface ScanOptions {
   hashComments?: boolean;
   slashComments?: boolean;
+  dashComments?: boolean;
   tripleQuotes?: boolean;
   backtickRaw?: boolean;
 }
@@ -90,13 +98,17 @@ export function getLineNumber(text: string, index: number): number {
 }
 
 export function deriveBlockLabel(
-  block: Pick<DiscordMessageBlock, 'content' | 'embeds' | 'components' | 'files'>,
+  block: Pick<DiscordMessageBlock, 'content' | 'embeds' | 'components' | 'files' | 'modals'>,
   varName?: string,
   index = 1
 ): string {
   const firstEmbedTitle = block.embeds.find((e) => e.title?.trim())?.title?.trim();
   if (firstEmbedTitle) {
     return firstEmbedTitle.length > 42 ? `${firstEmbedTitle.slice(0, 42)}…` : firstEmbedTitle;
+  }
+  const firstModalTitle = block.modals?.find((m) => m.title?.trim())?.title?.trim();
+  if (firstModalTitle) {
+    return firstModalTitle.length > 42 ? `${firstModalTitle.slice(0, 42)}…` : firstModalTitle;
   }
   const firstText = block.components.find((c) => c.type === 10 && c.content?.trim())?.content?.trim();
   if (firstText) {
@@ -106,6 +118,7 @@ export function deriveBlockLabel(
   if (varName) return varName;
   if (block.components.some((c) => c.type === 17)) return `Container #${index}`;
   if (block.embeds.length) return `Embed #${index}`;
+  if (block.modals?.length) return `Modal #${index}`;
   if (block.components.length) return `Component #${index}`;
   if (block.files.length) return block.files[0].name;
   return `Mensagem #${index}`;
@@ -132,6 +145,19 @@ export function findMatchingDelimiter(
       continue;
     }
 
+    if (opts.dashComments && ch === '-' && next === '-') {
+      if (text.startsWith('--[[', i)) {
+        const end = text.indexOf(']]', i + 4);
+        if (end === -1) return -1;
+        i = end + 2;
+      } else {
+        const nl = text.indexOf('\n', i);
+        if (nl === -1) return -1;
+        i = nl + 1;
+      }
+      continue;
+    }
+
     if (opts.slashComments && ch === '/' && next === '/') {
       const nl = text.indexOf('\n', i);
       if (nl === -1) return -1;
@@ -151,6 +177,13 @@ export function findMatchingDelimiter(
       const end = text.indexOf(quote, i + 3);
       if (end === -1) return -1;
       i = end + 3;
+      continue;
+    }
+
+    if (opts.dashComments && text.startsWith('[[', i)) {
+      const end = text.indexOf(']]', i + 2);
+      if (end === -1) return -1;
+      i = end + 2;
       continue;
     }
 
@@ -200,6 +233,16 @@ export function splitTopLevel(text: string, delimiter = ',', opts: ScanOptions =
       i = nl === -1 ? text.length : nl + 1;
       continue;
     }
+    if (opts.dashComments && ch === '-' && next === '-') {
+      if (text.startsWith('--[[', i)) {
+        const end = text.indexOf(']]', i + 4);
+        i = end === -1 ? text.length : end + 2;
+      } else {
+        const nl = text.indexOf('\n', i);
+        i = nl === -1 ? text.length : nl + 1;
+      }
+      continue;
+    }
     if (opts.slashComments && ch === '/' && next === '/') {
       const nl = text.indexOf('\n', i);
       i = nl === -1 ? text.length : nl + 1;
@@ -214,6 +257,11 @@ export function splitTopLevel(text: string, delimiter = ',', opts: ScanOptions =
       const quote = text.slice(i, i + 3);
       const end = text.indexOf(quote, i + 3);
       i = end === -1 ? text.length : end + 3;
+      continue;
+    }
+    if (opts.dashComments && text.startsWith('[[', i)) {
+      const end = text.indexOf(']]', i + 2);
+      i = end === -1 ? text.length : end + 2;
       continue;
     }
     if (ch === '"' || ch === "'" || (opts.backtickRaw && ch === '`')) {
@@ -239,10 +287,17 @@ export function splitTopLevel(text: string, delimiter = ',', opts: ScanOptions =
     else if (ch === '}') brace = Math.max(0, brace - 1);
     else if (ch === '[') bracket++;
     else if (ch === ']') bracket = Math.max(0, bracket - 1);
-    else if (ch === delimiter && paren === 0 && brace === 0 && bracket === 0) {
+    else if (
+      paren === 0 &&
+      brace === 0 &&
+      bracket === 0 &&
+      text.startsWith(delimiter, i)
+    ) {
       const chunk = text.slice(start, i).trim();
       if (chunk) parts.push(chunk);
-      start = i + 1;
+      start = i + delimiter.length;
+      i += delimiter.length;
+      continue;
     }
 
     i++;
@@ -292,6 +347,18 @@ function parseAdjacentStrings(raw: string, opts: ScanOptions): string | undefine
       i = nl + 1;
       continue;
     }
+    if (opts.dashComments && s[i] === '-' && s[i + 1] === '-') {
+      if (s.startsWith('--[[', i)) {
+        const end = s.indexOf(']]', i + 4);
+        if (end === -1) return undefined;
+        i = end + 2;
+      } else {
+        const nl = s.indexOf('\n', i);
+        if (nl === -1) break;
+        i = nl + 1;
+      }
+      continue;
+    }
     if (opts.slashComments && s[i] === '/' && s[i + 1] === '/') {
       const nl = s.indexOf('\n', i);
       if (nl === -1) break;
@@ -301,6 +368,14 @@ function parseAdjacentStrings(raw: string, opts: ScanOptions): string | undefine
     if (opts.slashComments && s[i] === '/' && s[i + 1] === '*') {
       const end = s.indexOf('*/', i + 2);
       if (end === -1) return undefined;
+      i = end + 2;
+      continue;
+    }
+
+    if (opts.dashComments && s.startsWith('[[', i)) {
+      const end = s.indexOf(']]', i + 2);
+      if (end === -1) return undefined;
+      chunks.push(s.slice(i + 2, end));
       i = end + 2;
       continue;
     }
@@ -418,15 +493,18 @@ export function resolveDynamicText(
 
   const literal = unquoteString(s, opts);
   if (literal !== undefined) {
-    return interpolateKnownConstants(literal, constants);
+    const normalized = literal
+      .replace(/\$\{([^{}\n]+)\}/g, '{$1}')
+      .replace(/\$([a-zA-Z_][\w.]*)/g, '{$1}');
+    return interpolateKnownConstants(normalized, constants);
   }
 
-  if (constants.has(s)) {
-    return String(constants.get(s));
+  const cleanIdent = s.startsWith('$') ? s.slice(1) : s;
+  if (constants.has(cleanIdent)) {
+    return String(constants.get(cleanIdent));
   }
 
-  // Expressão dinâmica (ex.: staff.mention, motivo or "Nenhum", etc.)
-  const compact = s.replace(/\s+/g, ' ');
+  const compact = cleanIdent.replace(/\s+/g, ' ');
   return compact.startsWith('{') && compact.endsWith('}') ? compact : `{${compact}}`;
 }
 
@@ -437,8 +515,9 @@ export function parseColorValue(
   const s = raw.trim();
   if (!s) return undefined;
 
-  if (constants.has(s)) {
-    const c = constants.get(s);
+  const cleanIdent = s.startsWith('$') ? s.slice(1) : s;
+  if (constants.has(cleanIdent)) {
+    const c = constants.get(cleanIdent);
     if (typeof c === 'number') return c;
     if (typeof c === 'string') return parseColorValue(c);
   }
@@ -474,7 +553,7 @@ export function parseColorValue(
     return decodeMatch[1];
   }
 
-  const namedMatch = s.match(/\.([a-zA-Z_]+)\s*(?:\(\s*\))?$/);
+  const namedMatch = s.match(/(?:\.|::)([a-zA-Z_]+)\s*(?:\(\s*\))?$/);
   if (namedMatch) {
     const key = namedMatch[1].toLowerCase().replace(/_/g, '');
     if (key in DISCORD_COLORS) {
@@ -482,9 +561,8 @@ export function parseColorValue(
     }
   }
 
-  // Se for uma variável de cor desconhecida, expõe como placeholder simulável
-  if (/^[a-zA-Z_][\w.[\]'"]*$/.test(s)) {
-    return `{${s}}`;
+  if (/^[a-zA-Z_$][\w.[\]'"]*$/.test(s)) {
+    return `{${cleanIdent}}`;
   }
 
   return undefined;
@@ -553,6 +631,7 @@ function collectPlaceholdersFromComponent(comp: DiscordComponent, target: Set<st
   extractPlaceholdersFromText(comp.label, target);
   extractPlaceholdersFromText(comp.content, target);
   extractPlaceholdersFromText(comp.placeholder, target);
+  extractPlaceholdersFromText(comp.value, target);
   extractPlaceholdersFromText(comp.url, target);
   extractPlaceholdersFromText(comp.media?.url, target);
   extractPlaceholdersFromText(comp.file?.url, target);
@@ -613,6 +692,13 @@ export function extractPlaceholdersFromMessage(msg: DiscordMessageBlock): string
     collectPlaceholdersFromComponent(comp, found);
   }
 
+  for (const modal of msg.modals ?? []) {
+    extractPlaceholdersFromText(modal.title, found);
+    for (const comp of modal.components ?? []) {
+      collectPlaceholdersFromComponent(comp, found);
+    }
+  }
+
   for (const file of msg.files) {
     extractPlaceholdersFromText(file.name, found);
     extractPlaceholdersFromText(file.url, found);
@@ -655,6 +741,7 @@ function applyVariablesToComponent(comp: DiscordComponent, variables: VariableMa
     label: replacePlaceholders(comp.label, variables),
     content: replacePlaceholders(comp.content, variables),
     placeholder: replacePlaceholders(comp.placeholder, variables),
+    value: replacePlaceholders(comp.value, variables),
     url: replacePlaceholders(comp.url, variables),
     accent_color: replaceColorPlaceholder(comp.accent_color, variables),
     emoji: typeof comp.emoji === 'string' ? replacePlaceholders(comp.emoji, variables) : comp.emoji,
@@ -720,6 +807,11 @@ export function applyVariablesToPreview(preview: ParsedPreview, variables: Varia
     content: replacePlaceholders(msg.content, variables),
     embeds: msg.embeds.map((e) => applyVariablesToEmbed(e, variables)),
     components: msg.components.map((c) => applyVariablesToComponent(c, variables)),
+    modals: msg.modals?.map((modal) => ({
+      ...modal,
+      title: replacePlaceholders(modal.title, variables) ?? modal.title,
+      components: modal.components.map((c) => applyVariablesToComponent(c, variables)),
+    })),
     files: msg.files.map((f) => ({
       ...f,
       name: replacePlaceholders(f.name, variables) ?? f.name,
@@ -754,12 +846,22 @@ export function isMessagePayload(val: unknown): val is Record<string, unknown> {
   if (!val || typeof val !== 'object' || Array.isArray(val)) return false;
   const obj = val as Record<string, unknown>;
   if (typeof obj.type === 'number') return false;
+  if (isLikelyModal(obj)) return false;
   return Boolean(
     Array.isArray(obj.embeds) ||
       Array.isArray(obj.components) ||
       Array.isArray(obj.files) ||
-      Array.isArray(obj.attachments)
+      Array.isArray(obj.attachments) ||
+      Array.isArray(obj.modals)
   );
+}
+
+export function isLikelyModal(obj: unknown): obj is DiscordModal {
+  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return false;
+  const m = obj as Record<string, unknown>;
+  if (typeof m.type === 'number') return false;
+  if ('embeds' in m || 'description' in m || 'fields' in m) return false;
+  return typeof m.title === 'string' && Array.isArray(m.components);
 }
 
 export function toMessageBlock(
@@ -768,17 +870,39 @@ export function toMessageBlock(
   index = 1,
   varName?: string
 ): DiscordMessageBlock | null {
+  if (isLikelyModal(obj)) {
+    const modals: DiscordModal[] = [
+      {
+        title: obj.title,
+        custom_id: typeof obj.custom_id === 'string' ? obj.custom_id : undefined,
+        components: obj.components.filter(isLikelyComponent),
+      },
+    ];
+    const block = { content: undefined, embeds: [], components: [], files: [], modals };
+    return {
+      id: `msg-${line}-${index}`,
+      label: deriveBlockLabel(block, varName, index),
+      line,
+      ...block,
+    };
+  }
+
   const content = typeof obj.content === 'string' ? obj.content : undefined;
   const embeds = Array.isArray(obj.embeds) ? obj.embeds.flat().filter(isLikelyEmbed) : [];
   const components = Array.isArray(obj.components) ? obj.components.flat().filter(isLikelyComponent) : [];
+  const rawModals = [
+    ...(Array.isArray(obj.modals) ? obj.modals : []),
+    ...(obj.modal ? [obj.modal] : []),
+  ];
+  const modals = rawModals.filter(isLikelyModal);
   const rawFiles = [
     ...(Array.isArray(obj.files) ? obj.files : []),
     ...(Array.isArray(obj.attachments) ? obj.attachments : []),
   ];
   const files = rawFiles.map(normalizeAttachment).filter((f): f is DiscordAttachment => f !== null);
 
-  if (!content && !embeds.length && !components.length && !files.length) return null;
-  const block = { content, embeds, components, files };
+  if (!content && !embeds.length && !components.length && !files.length && !modals.length) return null;
+  const block = { content, embeds, components, files, modals: modals.length ? modals : undefined };
   return {
     id: `msg-${line}-${index}`,
     label: deriveBlockLabel(block, varName, index),
@@ -830,7 +954,7 @@ export function isLikelyComponent(obj: unknown): obj is DiscordComponent {
   const c = obj as Record<string, unknown>;
   return (
     typeof c.type === 'number' &&
-    [1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 17].includes(c.type)
+    [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 17].includes(c.type)
   );
 }
 
@@ -937,6 +1061,26 @@ export function validateMessages(messages: DiscordMessageBlock[]): ValidationIss
             });
           }
         }
+        if (comp.type === 4) {
+          if ((comp.label?.length ?? 0) > 45) {
+            issues.push({
+              severity: 'error',
+              message: `${msgPrefix}Label do TextInput excede 45 caracteres (${comp.label?.length}/45).`,
+            });
+          }
+          if ((comp.placeholder?.length ?? 0) > 100) {
+            issues.push({
+              severity: 'error',
+              message: `${msgPrefix}Placeholder do TextInput excede 100 caracteres (${comp.placeholder?.length}/100).`,
+            });
+          }
+          if ((comp.value?.length ?? 0) > 4000) {
+            issues.push({
+              severity: 'error',
+              message: `${msgPrefix}Valor inicial do TextInput excede 4000 caracteres (${comp.value?.length}/4000).`,
+            });
+          }
+        }
         if (comp.type === 12 && (comp.items?.length ?? 0) > 10) {
           issues.push({
             severity: 'error',
@@ -948,6 +1092,23 @@ export function validateMessages(messages: DiscordMessageBlock[]): ValidationIss
       }
     };
     walkComponents(msg.components);
+
+    (msg.modals ?? []).forEach((modal, mIdx) => {
+      const mPrefix = `${msgPrefix}Modal #${mIdx + 1}`;
+      if (modal.title.length > 45) {
+        issues.push({
+          severity: 'error',
+          message: `${mPrefix}: título excede 45 caracteres (${modal.title.length}/45).`,
+        });
+      }
+      if (modal.components.length > 5) {
+        issues.push({
+          severity: 'error',
+          message: `${mPrefix}: suporta no máximo 5 campos/ActionRows (encontrados: ${modal.components.length}).`,
+        });
+      }
+      walkComponents(modal.components);
+    });
   });
 
   return issues;

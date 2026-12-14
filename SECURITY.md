@@ -36,7 +36,7 @@ O **Discord UI Live Preview** foi projetado para oferecer preview fiel com super
 | :--- | :--- |
 | **Análise 100% Estática** | O código-fonte é lido apenas via AST (TypeScript Compiler API) e parsers estáticos. Nunca há execução de código do usuário (`eval`, `Function` ou execução do bot). |
 | **Isolamento da Webview** | O painel aplica uma *Content Security Policy* restritiva (`default-src 'none'`, scripts permitidos apenas com `nonce` criptográfico por sessão) e sanitização via `escapeHtml`. |
-| **IA Sob Demanda (`vscode.lm`)** | O botão **Preencher com IA** nunca roda em segundo plano. Só é acionado quando clicado pelo usuário e envia ao modelo autorizado no VS Code apenas o resumo estrutural dos blocos visíveis e os nomes das variáveis — nunca envia `.env`, tokens ou o projeto inteiro. |
+| **IA Sob Demanda** | O botão **Preencher com IA** nunca roda em segundo plano. Só é acionado quando clicado pelo usuário e envia ao modelo autorizado no VS Code apenas o resumo estrutural dos blocos visíveis e os nomes das variáveis — nunca envia `.env`, tokens ou o projeto inteiro. |
 | **Armazenamento Local** | Valores simulados ficam salvos localmente no `workspaceState` do VS Code ou, quando exportados pelo usuário, em `.discord-preview.json`. |
 
 > [!CAUTION]

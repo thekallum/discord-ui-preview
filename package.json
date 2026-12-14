@@ -1,7 +1,7 @@
 {
   "name": "embed-ui-preview",
   "displayName": "Live UI Preview for Embeds",
-  "description": "Live preview em tempo real de Embeds, Components V2 e anexos direto no VS Code.",
+  "description": "%extension.description%",
   "version": "1.0.0",
   "publisher": "thekallum",
   "license": "MPL-2.0",
@@ -14,7 +14,9 @@
     "preview",
     "ui",
     "embed",
-    "components"
+    "components",
+    "modal",
+    "discord"
   ],
   "galleryBanner": {
     "color": "#2c2d32",
@@ -35,24 +37,65 @@
     "onLanguage:javascriptreact",
     "onLanguage:json",
     "onLanguage:jsonc",
+    "onLanguage:yaml",
     "onLanguage:python",
     "onLanguage:go",
     "onLanguage:csharp",
-    "onLanguage:java"
+    "onLanguage:java",
+    "onLanguage:rust",
+    "onLanguage:lua",
+    "onLanguage:php",
+    "onLanguage:kotlin",
+    "onLanguage:cpp"
   ],
   "contributes": {
     "commands": [
       {
         "command": "discordPreview.open",
-        "title": "Embed UI: Abrir Live Preview",
+        "title": "%command.open.title%",
         "icon": "$(open-preview)"
       }
     ],
+    "configuration": {
+      "title": "%config.title%",
+      "properties": {
+        "discordPreview.botName": {
+          "type": "string",
+          "default": "Discord UI Bot",
+          "description": "%config.botName.description%"
+        },
+        "discordPreview.botAvatarUrl": {
+          "type": "string",
+          "default": "",
+          "description": "%config.botAvatarUrl.description%"
+        },
+        "discordPreview.enableCodeLens": {
+          "type": "boolean",
+          "default": true,
+          "description": "%config.enableCodeLens.description%"
+        },
+        "discordPreview.defaultTheme": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "dark",
+            "light"
+          ],
+          "enumDescriptions": [
+            "%config.defaultTheme.auto%",
+            "%config.defaultTheme.dark%",
+            "%config.defaultTheme.light%"
+          ],
+          "default": "auto",
+          "description": "%config.defaultTheme.description%"
+        }
+      }
+    },
     "menus": {
       "editor/title": [
         {
           "command": "discordPreview.open",
-          "when": "editorLangId == typescript || editorLangId == typescriptreact || editorLangId == javascript || editorLangId == javascriptreact || editorLangId == json || editorLangId == jsonc || editorLangId == python || editorLangId == go || editorLangId == csharp || editorLangId == java",
+          "when": "editorLangId == typescript || editorLangId == typescriptreact || editorLangId == javascript || editorLangId == javascriptreact || editorLangId == json || editorLangId == jsonc || editorLangId == yaml || editorLangId == python || editorLangId == go || editorLangId == csharp || editorLangId == java || editorLangId == rust || editorLangId == lua || editorLangId == php || editorLangId == kotlin || editorLangId == cpp",
           "group": "navigation"
         }
       ]

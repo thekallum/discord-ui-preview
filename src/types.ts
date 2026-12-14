@@ -1,5 +1,14 @@
 // src/types.ts
 export type VariableMap = Record<string, string>;
+export type PreviewThemeSetting = 'auto' | 'dark' | 'light';
+export type SupportedLocale = 'pt-br' | 'en';
+
+export interface PreviewSettings {
+  botName: string;
+  botAvatarUrl: string;
+  defaultTheme: PreviewThemeSetting;
+  enableCodeLens: boolean;
+}
 
 export interface ValidationIssue {
   severity: 'error' | 'warning';
@@ -70,11 +79,15 @@ export interface DiscordComponent {
   custom_id?: string;
   url?: string;
   disabled?: boolean;
-  // Select Menus (types 3, 5, 6, 7, 8)
+  // Select Menus (types 3, 5, 6, 7, 8) e TextInput (type 4)
   placeholder?: string;
   options?: DiscordSelectOption[];
   min_values?: number;
   max_values?: number;
+  value?: string;
+  required?: boolean;
+  min_length?: number;
+  max_length?: number;
   // TextDisplay (type 10)
   content?: string;
   // Thumbnail (type 11)
@@ -89,6 +102,12 @@ export interface DiscordComponent {
   spacing?: number;
 }
 
+export interface DiscordModal {
+  title: string;
+  custom_id?: string;
+  components: DiscordComponent[];
+}
+
 export interface DiscordMessageBlock {
   id: string;
   label: string;
@@ -98,6 +117,7 @@ export interface DiscordMessageBlock {
   embeds: DiscordEmbed[];
   components: DiscordComponent[];
   files: DiscordAttachment[];
+  modals?: DiscordModal[];
   placeholders?: string[];
 }
 
@@ -123,4 +143,6 @@ export interface PreviewWorkspacePayload {
   variables: VariableMap;
   hasPresetFile: boolean;
   files: FilePreviewItem[];
+  settings?: PreviewSettings;
+  locale?: SupportedLocale;
 }

@@ -6,7 +6,14 @@ import { applyVariablesToPreview } from './parsers/shared';
 import { PreviewPanel, WebviewActionMessage } from './previewPanel';
 import { DiscordPreviewCodeLensProvider } from './codeLensProvider';
 import { buildContextSnippet, fillVariablesWithVsCodeLm } from './aiVariableFiller';
-import { DiscordMessageBlock, FilePreviewItem, VariableMap } from './types';
+import { resolveLocale, UI_DICTIONARIES } from './i18n';
+import {
+  DiscordMessageBlock,
+  FilePreviewItem,
+  PreviewSettings,
+  PreviewThemeSetting,
+  VariableMap,
+} from './types';
 
 const SUPPORTED_LANGUAGES = new Set([
   'typescript',
@@ -15,10 +22,16 @@ const SUPPORTED_LANGUAGES = new Set([
   'javascriptreact',
   'json',
   'jsonc',
+  'yaml',
   'python',
   'go',
   'csharp',
   'java',
+  'rust',
+  'lua',
+  'php',
+  'kotlin',
+  'cpp',
 ]);
 
 const VARIABLES_STATE_KEY = 'discordPreview.variables';
@@ -27,6 +40,20 @@ const PRESET_FILENAME = '.discord-preview.json';
 interface TrackedFile {
   uri: vscode.Uri;
   pinned: boolean;
+}
+
+function readPreviewSettings(): PreviewSettings {
+  const cfg = vscode.workspace.getConfiguration('discordPreview');
+  const rawTheme = cfg.get<string>('defaultTheme', 'auto');
+  const defaultTheme: PreviewThemeSetting =
+    rawTheme === 'dark' || rawTheme === 'light' ? rawTheme : 'auto';
+
+  return {
+    botName: cfg.get<string>('botName', 'Discord UI Bot').trim() || 'Discord UI Bot',
+    botAvatarUrl: cfg.get<string>('botAvatarUrl', '').trim(),
+    enableCodeLens: cfg.get<boolean>('enableCodeLens', true),
+    defaultTheme,
+  };
 }
 
 export function activate(context: vscode.ExtensionContext): void {
@@ -207,6 +234,8 @@ export function activate(context: vscode.ExtensionContext): void {
       variables,
       hasPresetFile,
       files: items,
+      settings: readPreviewSettings(),
+      locale: resolveLocale(vscode.env.language),
     });
   };
 
@@ -260,6 +289,13 @@ export function activate(context: vscode.ExtensionContext): void {
       variables = msg.variables ?? {};
       await context.workspaceState.update(VARIABLES_STATE_KEY, variables);
       await syncPanel();
+      return;
+    }
+
+    if (msg.type === 'copyJson') {
+      await vscode.env.clipboard.writeText(msg.json);
+      const loc = resolveLocale(vscode.env.language);
+      vscode.window.setStatusBarMessage(`$(check) ${UI_DICTIONARIES[loc].copiedJson}`, 3000);
       return;
     }
 
@@ -324,8 +360,8 @@ export function activate(context: vscode.ExtensionContext): void {
 
     if (msg.type === 'addFiles') {
       const uris = await vscode.workspace.findFiles(
-        '**/*.{ts,tsx,js,jsx,json,jsonc,py,go,cs,java}',
-        '{**/node_modules/**,**/out/**,**/dist/**,**/.git/**,**/venv/**,**/.venv/**,**/bin/**,**/obj/**}',
+        '**/*.{ts,tsx,js,jsx,json,jsonc,yml,yaml,py,go,cs,java,rs,lua,php,kt,kts,cpp,cc,cxx,hpp}',
+        '{**/node_modules/**,**/out/**,**/dist/**,**/.git/**,**/venv/**,**/.venv/**,**/bin/**,**/obj/**,**/target/**,**/vendor/**}',
         100
       );
 
@@ -413,7 +449,27 @@ export function activate(context: vscode.ExtensionContext): void {
     void syncPanel();
   });
 
-  context.subscriptions.push(openCommand, openItemCommand, codeLensReg, onChangeDoc, onChangeEditor);
+  const onChangeConfig = vscode.workspace.onDidChangeConfiguration((event) => {
+    if (!event.affectsConfiguration('discordPreview')) return;
+    codeLensProvider.refresh();
+    void syncPanel();
+  });
+
+  const onChangeTheme = vscode.window.onDidChangeActiveColorTheme(() => {
+    if (readPreviewSettings().defaultTheme === 'auto') {
+      void syncPanel();
+    }
+  });
+
+  context.subscriptions.push(
+    openCommand,
+    openItemCommand,
+    codeLensReg,
+    onChangeDoc,
+    onChangeEditor,
+    onChangeConfig,
+    onChangeTheme
+  );
 }
 
 export function deactivate(): void {}

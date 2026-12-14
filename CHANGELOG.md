@@ -7,6 +7,30 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-14
+
+### Adicionado
+- **Suporte a 6 novas linguagens (12 no total):** adição de reconhecimento estático para **YAML** (`.yml`, `.yaml`), **Rust** (`serenity`/`poise`), **Lua** (FiveM, Roblox e Discordia), **PHP** (DiscordPHP e arrays associativos), **Kotlin** (híbrido com `JDA` builders e `Kord` DSL) e **C++** (`D++` / `DPP`).
+- **Preview de Modals e `TextInput` (`type: 4`):** renderização completa de diálogos modais com campos de texto curto (`Short`) e parágrafo (`Paragraph`), indicador de obrigatoriedade, placeholder, valor inicial e suporte em TypeScript/JavaScript (`ModalBuilder` / `TextInputBuilder`), Python (`discord.ui.Modal` / `discord.ui.TextInput`), Java, C#, Rust, C++, Kotlin, JSON e YAML.
+- **Botão "Copiar JSON":** exportação direta do payload JSON pronto para webhooks/Discohook em cada card e na barra de foco individual, já com as variáveis simuladas aplicadas e flag `32768` automática para Components V2.
+- **Configurações nativas do VS Code (`settings.json`):**
+  - `discordPreview.botName`: personaliza o nome do bot exibido no preview.
+  - `discordPreview.botAvatarUrl`: permite definir um avatar customizado (URL HTTPS) para o bot.
+  - `discordPreview.enableCodeLens`: habilita ou oculta o botão de preview inline via CodeLens.
+  - `discordPreview.defaultTheme`: define o tema inicial (`auto` seguindo o tema do VS Code, `dark` ou `light`).
+- **Internacionalização (PT-BR e EN):** manifesto localizado via `package.nls.json` e `package.nls.pt-br.json`, além de tradução automática da interface do painel e do CodeLens conforme o idioma do VS Code (`vscode.env.language`).
+- **Expansão nos parsers de TypeScript/JavaScript e Python:** suporte nativo a builders de Select Menus (`StringSelectMenuBuilder`, `UserSelectMenuBuilder`, `RoleSelectMenuBuilder`, `MentionableSelectMenuBuilder`, `ChannelSelectMenuBuilder`), `MediaGalleryBuilder`, `SectionBuilder`, `ThumbnailBuilder` e seus equivalentes em `discord.py`.
+- **Validações da API para Modals e `TextInput`:** verificação automática de limite de 45 caracteres no título do Modal e no label do `TextInput`, 100 caracteres no placeholder, 4.000 caracteres no valor inicial e máximo de 5 linhas/campos por Modal.
+- **Simulador de Variáveis em Modals:** detecção e substituição de placeholders em títulos de Modals e campos de `TextInput`.
+
+### Alterado
+- **Arquitetura unificada de parsers:** consolidação dos parsers individuais de JSON, Go, C# e Java em 3 motores genéricos (`dataEngine`, `builderEngine` e `structEngine`), uma camada semântica única (`discordMapper.ts`) e perfis declarativos por linguagem (`profiles/builders.ts` e `profiles/structs.ts`), mantendo parsers dedicados para TypeScript/JavaScript (AST) e Python.
+- **Barra de metadados em bloco único:** exibição do cabeçalho do card mesmo em arquivos com um único bloco para manter o botão **Copiar JSON** e o atalho `arquivo:linha` sempre acessíveis.
+- **Suíte de testes automatizados (`test/parsers.test.js`):** ampliação dos testes para cobrir os 3 motores genéricos, todas as 12 linguagens, Modals, Select Menus e validações da API.
+
+### Corrigido
+- **Reset de CSS na Webview:** correção do seletor `* { box-sizing: border-box; }` no estilo base do painel.
+
 ## [1.0.0] - 2026-12-07
 
 ### Adicionado
@@ -32,11 +56,11 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/lang/pt-BR/).
 ## [0.9.0] - 2026-12-07
 
 ### Adicionado
-- **Preenchimento de variáveis com IA (`vscode.lm`):** novo botão **Preencher com IA** no Simulador de Variáveis utilizando a API nativa de modelos de chat do VS Code (como GitHub Copilot), sem dependências externas e sem necessidade de configurar chaves de API. Gera valores fictícios realistas no mesmo idioma e contexto dos blocos visíveis, respeitando o escopo atual (arquivo inteiro ou apenas o embed focado).
+- **Preenchimento de variáveis com IA:** novo botão **Preencher com IA** no Simulador de Variáveis utilizando a API nativa de modelos de chat do VS Code (como GitHub Copilot), sem dependências externas e sem necessidade de configurar chaves de API. Gera valores fictícios realistas no mesmo idioma e contexto dos blocos visíveis, respeitando o escopo atual (arquivo inteiro ou apenas o embed focado).
 - **Feedback visual e cancelamento na geração por IA:** animação de carregamento no botão do simulador, notificação de progresso cancelável no VS Code e exibição do modelo utilizado na barra de status.
 
 ### Alterado
-- **Ações do Simulador de Variáveis:** diferenciação visual entre **Preencher com IA** (ícone de brilhos, sob demanda via `vscode.lm`) e **Preencher exemplos** (ícone de raio, preenchimento local instantâneo e 100% offline).
+- **Ações do Simulador de Variáveis:** diferenciação visual entre **Preencher com IA** e **Preencher exemplos** (ícone de raio, preenchimento local instantâneo e 100% offline).
 
 ## [0.8.0] - 2026-12-06
 
@@ -106,7 +130,8 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/lang/pt-BR/).
 - **Controles rápidos na barra superior:** alternância entre modo claro/escuro (ícone Sol/Lua) e simulação de destaque de menção (`@`).
 - **Validação em tempo real da API do Discord:** alertas automáticos para limites de caracteres em embeds (título, descrição, fields e soma total de 6000), limite de 10 embeds por mensagem, limite de 5 botões por `ActionRow` e conflito entre `IS_COMPONENTS_V2` e embeds legados.
 
-[Unreleased]: https://github.com/thekallum/discord-ui-preview/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/thekallum/discord-ui-preview/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/thekallum/discord-ui-preview/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/thekallum/discord-ui-preview/compare/v0.9.0...v1.0.0
 [0.9.0]: https://github.com/thekallum/discord-ui-preview/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/thekallum/discord-ui-preview/compare/v0.7.0...v0.8.0
