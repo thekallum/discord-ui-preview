@@ -130,6 +130,8 @@ export class PreviewPanel {
       --btn-success-hover: #007231;
       --btn-danger: #da373c;
       --btn-danger-hover: #bc2c31;
+      --btn-premium: #5865f2;
+      --btn-premium-hover: #4752c4;
       --drawer-height: 240px;
       --drawer-width: 260px;
     }
@@ -1021,6 +1023,11 @@ export class PreviewPanel {
     .embed-body-row { display: flex; gap: 16px; align-items: flex-start; }
     .embed-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
     .embed-thumb { width: 76px; height: 76px; border-radius: 6px; object-fit: cover; flex-shrink: 0; }
+    .embed-thumb.size-0, .embed-thumb.size-1 { width: 88px; height: 88px; }
+    .embed-thumb.size-2, .embed-thumb.size-3 { width: 68px; height: 68px; }
+    .embed-thumb.size-4 { width: 48px; height: 48px; border-radius: 4px; }
+    .embed-thumb.spoiler { filter: blur(18px); cursor: pointer; transition: filter 0.15s ease; }
+    .embed-thumb.spoiler.revealed { filter: none; }
 
     .embed-author {
       display: flex;
@@ -1201,6 +1208,204 @@ export class PreviewPanel {
     .v2-section { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 16px; }
     .v2-section-content { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 
+    /* Collapsible (type 24) */
+    .v2-collapsible {
+      width: 100%;
+      max-width: 520px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .v2-collapsible-item {
+      border-radius: 6px;
+      border: 1px solid var(--border-card);
+      background: var(--bg-tabs);
+      overflow: hidden;
+    }
+
+    .v2-collapsible-header {
+      width: 100%;
+      padding: 10px 12px;
+      border: none;
+      background: transparent;
+      color: var(--text-strong);
+      font-family: inherit;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      cursor: pointer;
+      text-align: left;
+    }
+
+    .v2-collapsible-header:hover {
+      background: rgba(128, 132, 142, 0.1);
+    }
+
+    .v2-collapsible-title-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .v2-collapsible-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text-strong);
+      word-break: break-word;
+    }
+
+    .v2-collapsible-desc {
+      font-size: 12px;
+      color: var(--text-muted);
+      word-break: break-word;
+    }
+
+    .v2-collapsible-chevron {
+      flex-shrink: 0;
+      color: var(--text-muted);
+      transition: transform 0.15s ease;
+    }
+
+    .v2-collapsible-item.open .v2-collapsible-chevron {
+      transform: rotate(180deg);
+    }
+
+    .v2-collapsible-body {
+      display: none;
+      padding: 10px 12px 12px;
+      border-top: 1px solid var(--border-header);
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .v2-collapsible-item.open .v2-collapsible-body {
+      display: flex;
+    }
+
+    /* OverflowMenu (type 25) & MenuActionItem (type 26) */
+    .v2-overflow-wrap {
+      position: relative;
+      display: inline-flex;
+    }
+
+    .v2-overflow-trigger {
+      min-width: 38px;
+      padding: 0 10px;
+    }
+
+    .v2-overflow-popover {
+      display: none;
+      position: absolute;
+      top: calc(100% + 6px);
+      left: 0;
+      min-width: 220px;
+      max-width: 300px;
+      z-index: 30;
+      border-radius: 8px;
+      border: 1px solid var(--border-card);
+      background: var(--bg-panel);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.32);
+      padding: 6px;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .v2-section .v2-overflow-popover {
+      left: auto;
+      right: 0;
+    }
+
+    .v2-overflow-wrap.open .v2-overflow-popover {
+      display: flex;
+    }
+
+    .v2-overflow-group {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .v2-overflow-group-label {
+      padding: 4px 8px 2px;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+    }
+
+    .v2-overflow-sep {
+      height: 1px;
+      background: var(--border-header);
+      margin: 4px 4px;
+    }
+
+    .v2-overflow-item {
+      width: 100%;
+      padding: 7px 8px;
+      border: none;
+      border-radius: 5px;
+      background: transparent;
+      color: var(--text-normal);
+      font-family: inherit;
+      font-size: 13.5px;
+      text-decoration: none;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+      cursor: pointer;
+      text-align: left;
+    }
+
+    .v2-overflow-item:hover:not(:disabled) {
+      background: rgba(88, 101, 242, 0.2);
+      color: var(--text-strong);
+    }
+
+    .v2-overflow-item.style-2 {
+      color: #f27c7f;
+    }
+
+    html[data-theme="light"] .v2-overflow-item.style-2 {
+      color: #da373c;
+    }
+
+    .v2-overflow-item.style-2:hover:not(:disabled) {
+      background: rgba(218, 55, 60, 0.18);
+      color: #ff9a9d;
+    }
+
+    html[data-theme="light"] .v2-overflow-item.style-2:hover:not(:disabled) {
+      color: #a12023;
+    }
+
+    .v2-overflow-item:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .v2-overflow-item-main {
+      display: flex;
+      align-items: flex-start;
+      gap: 7px;
+      min-width: 0;
+    }
+
+    .v2-overflow-item-label {
+      font-weight: 500;
+      word-break: break-word;
+    }
+
+    .v2-overflow-item-desc {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      word-break: break-word;
+    }
+
     /* Select Menus (types 3, 5, 6, 7, 8) */
     .dc-select-wrap {
       position: relative;
@@ -1328,7 +1533,7 @@ export class PreviewPanel {
       white-space: nowrap;
     }
 
-    /* Discord Modal Preview */
+    /* Discord Modal Preview & Label (type 18) & ColorPicker (type 28) */
     .dc-modal {
       width: min(440px, 100%);
       border-radius: 8px;
@@ -1372,19 +1577,27 @@ export class PreviewPanel {
       gap: 14px;
     }
 
-    .dc-text-input-field {
+    .dc-text-input-field,
+    .dc-label-field {
       display: flex;
       flex-direction: column;
       gap: 6px;
       width: 100%;
     }
 
-    .dc-text-input-label {
+    .dc-text-input-label,
+    .dc-label-title {
       font-size: 12px;
       font-weight: 700;
       text-transform: uppercase;
       letter-spacing: 0.03em;
       color: var(--text-muted);
+    }
+
+    .dc-label-desc {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: -2px;
     }
 
     .dc-text-input-req {
@@ -1413,6 +1626,36 @@ export class PreviewPanel {
     .dc-textarea {
       min-height: 88px;
       resize: vertical;
+    }
+
+    .dc-color-picker {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 7px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border-input);
+      background: var(--bg-input);
+      width: fit-content;
+      min-width: 180px;
+    }
+
+    .dc-color-swatch {
+      width: 30px;
+      height: 30px;
+      padding: 0;
+      border: none;
+      border-radius: 5px;
+      background: transparent;
+      cursor: pointer;
+    }
+
+    .dc-color-hex {
+      font-family: Consolas, "Cascadia Code", monospace;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-strong);
+      text-transform: uppercase;
     }
 
     .dc-modal-footer {
@@ -1452,6 +1695,8 @@ export class PreviewPanel {
     .dc-btn.style-3:hover:not(:disabled) { background: var(--btn-success-hover); }
     .dc-btn.style-4 { background: var(--btn-danger); }
     .dc-btn.style-4:hover:not(:disabled) { background: var(--btn-danger-hover); }
+    .dc-btn.style-6 { background: var(--btn-premium); border-color: rgba(255, 255, 255, 0.16); }
+    .dc-btn.style-6:hover:not(:disabled) { background: var(--btn-premium-hover); }
     .dc-btn:disabled { opacity: 0.45; cursor: not-allowed; }
     .link-icon { opacity: 0.85; margin-left: 2px; }
 
@@ -1736,6 +1981,30 @@ export class PreviewPanel {
         '<rect x="3" y="14" width="7" height="7" rx="1"/>' +
       '</svg>';
 
+    const OVERFLOW_DOTS_SVG =
+      '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">' +
+        '<circle cx="5" cy="12" r="2"/>' +
+        '<circle cx="12" cy="12" r="2"/>' +
+        '<circle cx="19" cy="12" r="2"/>' +
+      '</svg>';
+
+    const PREMIUM_SHOP_SVG =
+      '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+        '<path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/>' +
+        '<line x1="3" y1="6" x2="21" y2="6"/>' +
+        '<path d="M16 10a4 4 0 0 1-8 0"/>' +
+      '</svg>';
+
+    const CHEVRON_SVG =
+      '<svg class="v2-collapsible-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+        '<polyline points="6 9 12 15 18 9"/>' +
+      '</svg>';
+
+    const LINK_EXT_SVG =
+      '<svg class="link-icon" width="14" height="14" viewBox="0 0 24 24" fill="currentColor">' +
+        '<path d="M19 19H5V5h7V3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14c1.1 0 2-.9 2-2v-7h-2v7zM14 3v2h3.59l-9.83 9.83 1.41 1.41L19 6.41V10h2V3h-7z"/>' +
+      '</svg>';
+
     const FILE_SVG =
       '<svg class="attachment-icon" width="24" height="24" viewBox="0 0 24 24" fill="currentColor">' +
         '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6zm1 7V3.5L19.5 8H15z"/>' +
@@ -1990,7 +2259,7 @@ export class PreviewPanel {
       if (k.includes('nota') || k.includes('star') || k.includes('estrel') || k.includes('rating') || k.includes('⭐')) {
         return '⭐⭐⭐⭐⭐ (5/5)';
       }
-      if (/(user|usuario|author|member|guild|channel|server|role)\\.id/.test(k)) return '847291038472910384';
+      if (/(user|usuario|author|member|guild|channel|server|role|sku)\\.?id/.test(k)) return '847291038472910384';
       if (k.includes('ticket') || k.includes('pedido') || k.includes('t_id') || k.includes('item_id') || k.endsWith('_id') || k === 'id') {
         return '1042';
       }
@@ -2416,9 +2685,20 @@ export class PreviewPanel {
       );
     }
 
+    function renderColorPicker(comp) {
+      const hex = formatColor(comp.default);
+      return (
+        '<div class="dc-color-picker">' +
+          '<input class="dc-color-swatch" type="color" value="' + escapeHtml(hex) + '" data-action="pickColor" />' +
+          '<span class="dc-color-hex">' + escapeHtml(hex.toUpperCase()) + '</span>' +
+        '</div>'
+      );
+    }
+
     function renderModal(modal) {
       const inputsHtml = (modal.components || []).map((row) => {
         if (row.type === 4) return renderTextInput(row);
+        if (row.type === 28) return renderColorPicker(row);
         if (row.type === 1) {
           return (row.components || []).map((c) => (c.type === 4 ? renderTextInput(c) : renderComponent(c))).join('');
         }
@@ -2440,6 +2720,38 @@ export class PreviewPanel {
       );
     }
 
+    function renderMenuActionItem(item) {
+      const style = item.style || 1;
+      const emoji = typeof item.emoji === 'string' ? item.emoji : (item.emoji?.name || '');
+      const label = formatInlineMarkdown(escapeHtml(item.label || 'Ação'));
+      const desc = item.description
+        ? '<div class="v2-overflow-item-desc">' + formatInlineMarkdown(escapeHtml(item.description)) + '</div>'
+        : '';
+      const content =
+        '<div class="v2-overflow-item-main">' +
+          (emoji ? '<span>' + escapeHtml(emoji) + '</span>' : '') +
+          '<div>' +
+            '<div class="v2-overflow-item-label">' + label + '</div>' +
+            desc +
+          '</div>' +
+        '</div>' +
+        (style === 3 ? LINK_EXT_SVG : '');
+
+      if (style === 3 && item.url && /^https?:\\/\\//i.test(item.url) && !item.disabled) {
+        return (
+          '<a class="v2-overflow-item style-3" href="' + escapeHtml(item.url) + '" target="_blank" rel="noreferrer" data-action="overflowItemClick">' +
+            content +
+          '</a>'
+        );
+      }
+
+      return (
+        '<button class="v2-overflow-item style-' + style + '" type="button" data-action="overflowItemClick"' + (item.disabled ? ' disabled' : '') + '>' +
+          content +
+        '</button>'
+      );
+    }
+
     function renderComponent(comp) {
       if (!comp || typeof comp.type !== 'number') return '';
 
@@ -2449,14 +2761,21 @@ export class PreviewPanel {
 
       if (comp.type === 2) {
         const style = comp.style || 1;
+        const disabled = comp.disabled ? 'disabled' : '';
+        if (style === 6) {
+          const skuText = comp.sku_id ? 'SKU ' + escapeHtml(comp.sku_id) : 'Premium';
+          return (
+            '<button class="dc-btn style-6" type="button" ' + disabled + ' title="Botão Premium (SKU)">' +
+              PREMIUM_SHOP_SVG +
+              '<span>' + skuText + '</span>' +
+            '</button>'
+          );
+        }
         const emoji = typeof comp.emoji === 'string' ? comp.emoji : (comp.emoji?.name || '');
         const label = formatInlineMarkdown(escapeHtml(comp.label || ''));
-        const disabled = comp.disabled ? 'disabled' : '';
-        const linkSvg = style === 5
-          ? '<svg class="link-icon" width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M19 19H5V5h7V3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14c1.1 0 2-.9 2-2v-7h-2v7zM14 3v2h3.59l-9.83 9.83 1.41 1.41L19 6.41V10h2V3h-7z"/></svg>'
-          : '';
+        const linkSvg = style === 5 ? LINK_EXT_SVG : '';
         return (
-          '<button class="dc-btn style-' + style + '" ' + disabled + '>' +
+          '<button class="dc-btn style-' + style + '" type="button" ' + disabled + '>' +
             (emoji ? '<span>' + escapeHtml(emoji) + '</span>' : '') +
             '<span>' + label + '</span>' +
             linkSvg +
@@ -2494,7 +2813,7 @@ export class PreviewPanel {
 
         return (
           '<div class="dc-select-wrap">' +
-            '<button class="dc-select-trigger" data-action="toggleSelect" ' + disabled + '>' +
+            '<button class="dc-select-trigger" type="button" data-action="toggleSelect" ' + disabled + '>' +
               '<span class="dc-select-placeholder">' + formatInlineMarkdown(escapeHtml(placeholder)) + '</span>' +
               chevronSvg +
             '</button>' +
@@ -2518,7 +2837,10 @@ export class PreviewPanel {
       }
 
       if (comp.type === 11 && comp.media?.url && /^https?:\\/\\//i.test(comp.media.url)) {
-        return '<img class="embed-thumb" src="' + escapeHtml(comp.media.url) + '" alt="" />';
+        const sizeCls = typeof comp.size === 'number' && comp.size >= 0 && comp.size <= 4 ? ' size-' + comp.size : '';
+        const spoilerCls = comp.spoiler ? ' spoiler' : '';
+        const spoilerAttr = comp.spoiler ? ' data-action="toggleSpoiler" title="Clique para revelar thumbnail"' : '';
+        return '<img class="embed-thumb' + sizeCls + spoilerCls + '" src="' + escapeHtml(comp.media.url) + '" alt="' + escapeHtml(comp.description || '') + '"' + spoilerAttr + ' />';
       }
 
       if (comp.type === 12 && Array.isArray(comp.items) && comp.items.length) {
@@ -2552,6 +2874,81 @@ export class PreviewPanel {
         return '<div class="v2-container" style="border-left-color:' + accent + '">' + children + '</div>';
       }
 
+      if (comp.type === 18) {
+        const inner = comp.component
+          ? (comp.component.type === 4
+              ? renderTextInput(comp.component)
+              : comp.component.type === 28
+                ? renderColorPicker(comp.component)
+                : renderComponent(comp.component))
+          : '';
+        const isReq = comp.component && comp.component.required === true;
+        return (
+          '<div class="dc-label-field">' +
+            (comp.label
+              ? '<div class="dc-label-title">' + formatInlineMarkdown(escapeHtml(comp.label)) + (isReq ? '<span class="dc-text-input-req">*</span>' : '') + '</div>'
+              : '') +
+            (comp.description ? '<div class="dc-label-desc">' + formatInlineMarkdown(escapeHtml(comp.description)) + '</div>' : '') +
+            inner +
+          '</div>'
+        );
+      }
+
+      if (comp.type === 24 && Array.isArray(comp.items)) {
+        const itemsHtml = comp.items.map((item) => {
+          const isOpen = Boolean(item.expanded);
+          const bodyHtml = (item.components || []).map(renderComponent).join('');
+          return (
+            '<div class="v2-collapsible-item' + (isOpen ? ' open' : '') + '">' +
+              '<button class="v2-collapsible-header" type="button" data-action="toggleCollapsible">' +
+                '<div class="v2-collapsible-title-wrap">' +
+                  '<span class="v2-collapsible-title">' + formatInlineMarkdown(escapeHtml(item.label || 'Detalhes')) + '</span>' +
+                  (item.description ? '<span class="v2-collapsible-desc">' + formatInlineMarkdown(escapeHtml(item.description)) + '</span>' : '') +
+                '</div>' +
+                CHEVRON_SVG +
+              '</button>' +
+              '<div class="v2-collapsible-body">' + bodyHtml + '</div>' +
+            '</div>'
+          );
+        }).join('');
+        return '<div class="v2-collapsible">' + itemsHtml + '</div>';
+      }
+
+      if (comp.type === 25) {
+        const groups = Array.isArray(comp.groups) ? comp.groups : [];
+        const groupsHtml = groups
+          .map((group, idx) => {
+            const labelHtml = group.label
+              ? '<div class="v2-overflow-group-label">' + formatInlineMarkdown(escapeHtml(group.label)) + '</div>'
+              : '';
+            const itemsHtml = (group.components || []).map(renderMenuActionItem).join('');
+            return (
+              (idx > 0 ? '<div class="v2-overflow-sep"></div>' : '') +
+              '<div class="v2-overflow-group">' + labelHtml + itemsHtml + '</div>'
+            );
+          })
+          .join('');
+
+        return (
+          '<div class="v2-overflow-wrap">' +
+            '<button class="dc-btn style-2 v2-overflow-trigger" type="button" data-action="toggleOverflow" title="Mais ações"' + (comp.disabled ? ' disabled' : '') + '>' +
+              OVERFLOW_DOTS_SVG +
+            '</button>' +
+            '<div class="v2-overflow-popover">' +
+              (groupsHtml || '<div class="v2-overflow-item-desc" style="padding:6px 8px;">Sem ações configuradas</div>') +
+            '</div>' +
+          '</div>'
+        );
+      }
+
+      if (comp.type === 26) {
+        return renderMenuActionItem(comp);
+      }
+
+      if (comp.type === 28) {
+        return renderColorPicker(comp);
+      }
+
       return '';
     }
 
@@ -2567,7 +2964,7 @@ export class PreviewPanel {
       }
       const out = {};
       if (msg.content) out.content = msg.content;
-      const hasV2 = (msg.components || []).some((c) => [9, 10, 11, 12, 13, 14, 17].includes(c.type));
+      const hasV2 = (msg.components || []).some((c) => [9, 10, 11, 12, 13, 14, 17, 24, 25, 26].includes(c.type));
       if (hasV2) out.flags = 32768;
       if (msg.embeds && msg.embeds.length) out.embeds = msg.embeds;
       if (msg.components && msg.components.length) out.components = msg.components;
@@ -2878,9 +3275,22 @@ export class PreviewPanel {
       }
     });
 
+    stageEl.addEventListener('input', (event) => {
+      const target = event.target.closest('[data-action="pickColor"]');
+      if (!target) return;
+      const wrap = target.closest('.dc-color-picker');
+      const hexEl = wrap?.querySelector('.dc-color-hex');
+      if (hexEl) {
+        hexEl.textContent = String(target.value || '').toUpperCase();
+      }
+    });
+
     stageEl.addEventListener('click', (event) => {
       const target = event.target.closest('[data-action]');
-      if (!target) return;
+      if (!target) {
+        stageEl.querySelectorAll('.v2-overflow-wrap.open').forEach((el) => el.classList.remove('open'));
+        return;
+      }
       const action = target.dataset.action;
 
       if (action === 'open' && target.dataset.uri) {
@@ -2901,6 +3311,19 @@ export class PreviewPanel {
         openSimulatorForVar(decodeEntities(target.dataset.var));
       } else if (action === 'toggleSpoiler') {
         target.classList.toggle('revealed');
+      } else if (action === 'toggleCollapsible') {
+        const item = target.closest('.v2-collapsible-item');
+        if (item) item.classList.toggle('open');
+      } else if (action === 'toggleOverflow') {
+        const wrap = target.closest('.v2-overflow-wrap');
+        if (wrap) {
+          const willOpen = !wrap.classList.contains('open');
+          stageEl.querySelectorAll('.v2-overflow-wrap.open').forEach((el) => el.classList.remove('open'));
+          if (willOpen) wrap.classList.add('open');
+        }
+      } else if (action === 'overflowItemClick') {
+        const wrap = target.closest('.v2-overflow-wrap');
+        if (wrap) wrap.classList.remove('open');
       } else if (action === 'toggleSelect') {
         const wrap = target.closest('.dc-select-wrap');
         if (wrap) wrap.classList.toggle('open');

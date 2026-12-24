@@ -2,11 +2,13 @@
 import * as ts from 'typescript';
 import {
   DiscordAttachment,
+  DiscordCollapsibleItem,
   DiscordComponent,
   DiscordEmbed,
   DiscordMediaGalleryItem,
   DiscordMessageBlock,
   DiscordModal,
+  DiscordOverflowMenuGroup,
   DiscordSelectOption,
   ParsedPreview,
 } from './types';
@@ -16,14 +18,18 @@ import {
   deriveBlockLabel,
   DISCORD_COLORS,
   finalizePreview,
+  isCollapsibleItem,
   isLikelyAttachment,
   isLikelyComponent,
   isLikelyEmbed,
   isLikelyModal,
+  isMediaGalleryItem,
   isMessagePayload,
+  MENU_ACTION_ITEM_STYLES,
   normalizeAttachment,
   SELECT_COMPONENT_TYPES,
   TEXT_INPUT_STYLES,
+  THUMBNAIL_SIZES,
   toMessageBlock,
 } from './parsers/shared';
 import { parsePythonDocument } from './parsers/pythonParser';
@@ -50,6 +56,21 @@ interface SymbolEntry {
   used: boolean;
 }
 
+interface CallbackRoot {
+  paramName: string;
+  className: string;
+}
+
+type BuilderResult =
+  | { kind: 'embed'; data: DiscordEmbed }
+  | { kind: 'component'; data: DiscordComponent }
+  | { kind: 'modal'; data: DiscordModal }
+  | { kind: 'attachment'; data: DiscordAttachment }
+  | { kind: 'option'; data: DiscordSelectOption }
+  | { kind: 'galleryItem'; data: DiscordMediaGalleryItem }
+  | { kind: 'collapsibleItem'; data: DiscordCollapsibleItem }
+  | { kind: 'overflowGroup'; data: DiscordOverflowMenuGroup };
+
 const TEXT_OBJECT_KEYS = new Set([
   'content',
   'title',
@@ -61,6 +82,8 @@ const TEXT_OBJECT_KEYS = new Set([
   'placeholder',
   'custom_id',
   'customId',
+  'sku_id',
+  'skuId',
   'url',
   'icon_url',
   'iconURL',
@@ -86,10 +109,53 @@ function findSymbolBefore(symbols: SymbolEntry[], name: string, pos: number): Sy
 }
 
 function wrapStandaloneComponent(comp: DiscordComponent): DiscordComponent {
-  if (comp.type === 2 || SELECT_COMPONENT_TYPES.has(comp.type)) {
+  if (comp.type === 2 || comp.type === 25 || SELECT_COMPONENT_TYPES.has(comp.type)) {
     return { type: 1, components: [comp] };
   }
   return comp;
+}
+
+function isOverflowMenuGroup(val: unknown): val is DiscordOverflowMenuGroup {
+  return Boolean(
+    val &&
+      typeof val === 'object' &&
+      !('type' in val) &&
+      Array.isArray((val as DiscordOverflowMenuGroup).components)
+  );
+}
+
+function inferCallbackClass(parentClass: string, method: string): string | undefined {
+  if (method === 'addItems' || method === 'setItems') {
+    if (parentClass === 'CollapsibleBuilder') return 'CollapsibleItemBuilder';
+    if (parentClass === 'MediaGalleryBuilder') return 'MediaGalleryItemBuilder';
+    if (parentClass === 'OverflowMenuBuilder' || parentClass === 'OverflowMenuGroupBuilder' || parentClass === 'MenuActionGroupBuilder') {
+      return 'MenuActionItemBuilder';
+    }
+  }
+  if (method === 'addGroups' || method === 'setGroups' || method === 'addMenuActionGroups') {
+    return 'OverflowMenuGroupBuilder';
+  }
+  if (method === 'addMenuActionItems') return 'MenuActionItemBuilder';
+  if (method === 'addTextDisplayComponents') return 'TextDisplayBuilder';
+  if (method === 'addMediaGalleryComponents') return 'MediaGalleryBuilder';
+  if (method === 'addFileComponents') return 'FileBuilder';
+  if (method === 'addSeparatorComponents') return 'SeparatorBuilder';
+  if (method === 'addActionRowComponents') return 'ActionRowBuilder';
+  if (method === 'addSectionComponents') return 'SectionBuilder';
+  if (method === 'addCollapsibleComponents') return 'CollapsibleBuilder';
+  if (method === 'addLabelComponents') return 'LabelBuilder';
+  if (method === 'setButtonAccessory') return 'ButtonBuilder';
+  if (method === 'setThumbnailAccessory') return 'ThumbnailBuilder';
+  if (method === 'setOverflowMenuAccessory') return 'OverflowMenuBuilder';
+  if (method === 'setColorPickerComponent') return 'ColorPickerBuilder';
+  if (method === 'setTextInputComponent') return 'TextInputBuilder';
+  if (method === 'setStringSelectMenuComponent') return 'StringSelectMenuBuilder';
+  if (method === 'setUserSelectMenuComponent') return 'UserSelectMenuBuilder';
+  if (method === 'setRoleSelectMenuComponent') return 'RoleSelectMenuBuilder';
+  if (method === 'setMentionableSelectMenuComponent') return 'MentionableSelectMenuBuilder';
+  if (method === 'setChannelSelectMenuComponent') return 'ChannelSelectMenuBuilder';
+  if (method === 'addOptions' || method === 'setOptions') return 'StringSelectMenuOptionBuilder';
+  return undefined;
 }
 
 export function parseDocument(text: string, languageId: string): ParsedPreview {
@@ -253,7 +319,7 @@ export function parseDocument(text: string, languageId: string): ParsedPreview {
       const built = extractBuilderChain(node, symbols, pos);
       if (built) {
         if (built.kind === 'embed') {
-          const block = { embeds: [built.data as DiscordEmbed], components: [], files: [] };
+          const block = { embeds: [built.data], components: [], files: [] };
           messages.push({
             id: `ts-b-embed-${line}-${seq}`,
             label: deriveBlockLabel(block, undefined, seq++),
@@ -263,7 +329,7 @@ export function parseDocument(text: string, languageId: string): ParsedPreview {
           return;
         }
         if (built.kind === 'modal') {
-          const block = { embeds: [], components: [], files: [], modals: [built.data as DiscordModal] };
+          const block = { embeds: [], components: [], files: [], modals: [built.data] };
           messages.push({
             id: `ts-b-modal-${line}-${seq}`,
             label: deriveBlockLabel(block, undefined, seq++),
@@ -273,8 +339,7 @@ export function parseDocument(text: string, languageId: string): ParsedPreview {
           return;
         }
         if (built.kind === 'component') {
-          const comp = built.data as DiscordComponent;
-          const block = { embeds: [], components: [wrapStandaloneComponent(comp)], files: [] };
+          const block = { embeds: [], components: [wrapStandaloneComponent(built.data)], files: [] };
           messages.push({
             id: `ts-b-comp-${line}-${seq}`,
             label: deriveBlockLabel(block, undefined, seq++),
@@ -284,7 +349,7 @@ export function parseDocument(text: string, languageId: string): ParsedPreview {
           return;
         }
         if (built.kind === 'attachment') {
-          const block = { embeds: [], components: [], files: [built.data as DiscordAttachment] };
+          const block = { embeds: [], components: [], files: [built.data] };
           messages.push({
             id: `ts-b-file-${line}-${seq}`,
             label: deriveBlockLabel(block, undefined, seq++),
@@ -385,6 +450,35 @@ function astToColor(node: ts.Expression | undefined, symbols: SymbolEntry[], pos
   return raw ? `{${raw}}` : undefined;
 }
 
+function evaluateBuilderArg(
+  arg: ts.Expression,
+  fallbackClassName: string | undefined,
+  symbols: SymbolEntry[],
+  pos: number
+): unknown {
+  if (fallbackClassName && (ts.isArrowFunction(arg) || ts.isFunctionExpression(arg))) {
+    const param = arg.parameters[0];
+    const paramName = param && ts.isIdentifier(param.name) ? param.name.text : undefined;
+    if (paramName) {
+      let bodyExpr: ts.Expression | undefined;
+      if (ts.isBlock(arg.body)) {
+        const ret = arg.body.statements.find(ts.isReturnStatement);
+        bodyExpr = ret?.expression;
+      } else {
+        bodyExpr = arg.body;
+      }
+      if (bodyExpr && ts.isCallExpression(bodyExpr)) {
+        const built = extractBuilderChain(bodyExpr, symbols, pos, {
+          paramName,
+          className: fallbackClassName,
+        });
+        if (built) return built.data;
+      }
+    }
+  }
+  return astToValue(arg, symbols, pos);
+}
+
 function astToValue(node: ts.Expression, symbols: SymbolEntry[], pos: number): unknown {
   if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) return node.text;
 
@@ -444,7 +538,7 @@ function astToValue(node: ts.Expression, symbols: SymbolEntry[], pos: number): u
         let value = astToValue(prop.initializer, symbols, pos);
         if (value === undefined && TEXT_OBJECT_KEYS.has(key)) {
           value = astToText(prop.initializer, symbols, pos);
-        } else if (value === undefined && (key === 'color' || key === 'accent_color')) {
+        } else if (value === undefined && (key === 'color' || key === 'accent_color' || key === 'default')) {
           value = astToColor(prop.initializer, symbols, pos);
         }
         if (value !== undefined) obj[key] = value;
@@ -467,6 +561,8 @@ function astToValue(node: ts.Expression, symbols: SymbolEntry[], pos: number): u
     const key = node.name.text;
     if (target === 'ComponentType' && key in COMPONENT_TYPES) return COMPONENT_TYPES[key];
     if (target === 'ButtonStyle' && key in BUTTON_STYLES) return BUTTON_STYLES[key];
+    if (target === 'MenuActionItemStyle' && key in MENU_ACTION_ITEM_STYLES) return MENU_ACTION_ITEM_STYLES[key];
+    if (target === 'ThumbnailSize' && key in THUMBNAIL_SIZES) return THUMBNAIL_SIZES[key];
     if (target === 'TextInputStyle' && key in TEXT_INPUT_STYLES) return TEXT_INPUT_STYLES[key];
     if (target === 'Colors' && key.toLowerCase() in DISCORD_COLORS) return DISCORD_COLORS[key.toLowerCase()];
     if (target === 'SeparatorSpacingSize') return key === 'Large' ? 2 : 1;
@@ -506,27 +602,40 @@ function extractNewExpression(
 function extractBuilderChain(
   node: ts.CallExpression,
   symbols: SymbolEntry[],
-  pos: number
-): {
-  kind: 'embed' | 'component' | 'modal' | 'attachment' | 'option' | 'galleryItem';
-  data: DiscordEmbed | DiscordComponent | DiscordModal | DiscordAttachment | DiscordSelectOption | DiscordMediaGalleryItem;
-} | null {
-  const calls: Array<{ method: string; rawArgs: readonly ts.Expression[]; args: unknown[] }> = [];
+  pos: number,
+  callbackRoot?: CallbackRoot
+): BuilderResult | null {
+  const rawCalls: Array<{ method: string; rawArgs: readonly ts.Expression[] }> = [];
   let current: ts.Expression = node;
 
   while (ts.isCallExpression(current) && ts.isPropertyAccessExpression(current.expression)) {
-    const method = current.expression.name.text;
-    const rawArgs = current.arguments;
-    const args = rawArgs.map((arg) => astToValue(arg, symbols, pos));
-    calls.unshift({ method, rawArgs, args });
+    rawCalls.unshift({
+      method: current.expression.name.text,
+      rawArgs: current.arguments,
+    });
     current = current.expression.expression;
   }
 
-  if (!ts.isNewExpression(current)) return null;
-  const className = current.expression.getText();
+  let className: string | undefined;
+  let newExpr: ts.NewExpression | undefined;
+
+  if (ts.isNewExpression(current)) {
+    className = current.expression.getText();
+    newExpr = current;
+  } else if (callbackRoot && ts.isIdentifier(current) && current.text === callbackRoot.paramName) {
+    className = callbackRoot.className;
+  } else {
+    return null;
+  }
+
+  const calls = rawCalls.map(({ method, rawArgs }) => {
+    const fallbackClass = inferCallbackClass(className!, method);
+    const args = rawArgs.map((arg) => evaluateBuilderArg(arg, fallbackClass, symbols, pos));
+    return { method, rawArgs, args };
+  });
 
   if (className === 'AttachmentBuilder') {
-    const base = extractNewExpression(current, symbols, pos);
+    const base = newExpr ? extractNewExpression(newExpr, symbols, pos) : null;
     const file: DiscordAttachment = base?.data ?? { name: 'arquivo' };
     for (const { method, rawArgs, args } of calls) {
       if (method === 'setName') file.name = astToText(rawArgs[0], symbols, pos) ?? file.name;
@@ -572,14 +681,44 @@ function extractBuilderChain(
     for (const { method, rawArgs, args } of calls) {
       if (method === 'setTitle') modal.title = astToText(rawArgs[0], symbols, pos) ?? 'Modal';
       if (method === 'setCustomId') modal.custom_id = astToText(rawArgs[0], symbols, pos);
-      if (method === 'addComponents') {
+      if (method === 'addComponents' || method === 'addLabelComponents' || method === 'addTextDisplayComponents') {
         const flat = args.flat().filter((item): item is DiscordComponent => isLikelyComponent(item));
         for (const item of flat) {
-          modal.components.push(item.type === 4 ? { type: 1, components: [item] } : item);
+          if (item.type === 4) {
+            modal.components.push({ type: 1, components: [item] });
+          } else if (item.type === 28) {
+            modal.components.push({ type: 18, label: item.label ?? 'Cor', component: item });
+          } else {
+            modal.components.push(item);
+          }
         }
       }
     }
     return { kind: 'modal', data: modal };
+  }
+
+  if (className === 'LabelBuilder') {
+    const labelComp: DiscordComponent = { type: 18 };
+    for (const { method, rawArgs, args } of calls) {
+      if (method === 'setLabel') labelComp.label = astToText(rawArgs[0], symbols, pos);
+      if (method === 'setDescription') labelComp.description = astToText(rawArgs[0], symbols, pos);
+      if (method.endsWith('Component') && isLikelyComponent(args[0])) {
+        labelComp.component = args[0];
+      }
+    }
+    return { kind: 'component', data: labelComp };
+  }
+
+  if (className === 'ColorPickerBuilder') {
+    const picker: DiscordComponent = { type: 28 };
+    for (const { method, rawArgs, args } of calls) {
+      if (method === 'setCustomId') picker.custom_id = astToText(rawArgs[0], symbols, pos);
+      if (method === 'setDefault' || method === 'setDefaultColor' || method === 'setValue') {
+        picker.default = astToColor(rawArgs[0], symbols, pos);
+      }
+      if (method === 'setRequired' && typeof args[0] === 'boolean') picker.required = args[0];
+    }
+    return { kind: 'component', data: picker };
   }
 
   if (className === 'TextInputBuilder') {
@@ -627,6 +766,78 @@ function extractBuilderChain(
     return { kind: 'component', data: sel };
   }
 
+  if (className === 'CollapsibleItemBuilder') {
+    const item: DiscordCollapsibleItem = { label: 'Detalhes', components: [] };
+    for (const { method, rawArgs, args } of calls) {
+      if (method === 'setLabel') item.label = astToText(rawArgs[0], symbols, pos) ?? 'Detalhes';
+      if (method === 'setDescription') item.description = astToText(rawArgs[0], symbols, pos);
+      if (method === 'setExpanded' && typeof args[0] === 'boolean') item.expanded = args[0];
+      if (method.startsWith('add')) {
+        const flat = args.flat().filter((c): c is DiscordComponent => isLikelyComponent(c));
+        item.components.push(...flat);
+      }
+    }
+    return { kind: 'collapsibleItem', data: item };
+  }
+
+  if (className === 'CollapsibleBuilder') {
+    const collapsible: DiscordComponent = { type: 24, items: [] };
+    for (const { method, args } of calls) {
+      if (method === 'addItems' || method === 'setItems') {
+        const flat = args.flat().filter((it): it is DiscordCollapsibleItem => isCollapsibleItem(it));
+        collapsible.items = method === 'setItems' ? flat : [...(collapsible.items ?? []), ...flat];
+      }
+    }
+    return { kind: 'component', data: collapsible };
+  }
+
+  if (className === 'MenuActionItemBuilder') {
+    const item: DiscordComponent = { type: 26, style: 1 };
+    for (const { method, rawArgs, args } of calls) {
+      if (method === 'setLabel') item.label = astToText(rawArgs[0], symbols, pos);
+      if (method === 'setDescription') item.description = astToText(rawArgs[0], symbols, pos);
+      if (method === 'setStyle' && typeof args[0] === 'number') item.style = args[0];
+      if (method === 'setCustomId') item.custom_id = astToText(rawArgs[0], symbols, pos);
+      if (method === 'setURL') {
+        item.url = astToText(rawArgs[0], symbols, pos);
+        item.style = 3;
+      }
+      if (method === 'setEmoji') item.emoji = astToText(rawArgs[0], symbols, pos);
+      if (method === 'setDisabled' && typeof args[0] === 'boolean') item.disabled = args[0];
+    }
+    return { kind: 'component', data: item };
+  }
+
+  if (className === 'OverflowMenuGroupBuilder' || className === 'MenuActionGroupBuilder') {
+    const group: DiscordOverflowMenuGroup = { components: [] };
+    for (const { method, rawArgs, args } of calls) {
+      if (method === 'setLabel') group.label = astToText(rawArgs[0], symbols, pos);
+      if (method === 'addItems' || method === 'setItems' || method === 'addComponents' || method === 'addMenuActionItems') {
+        const flat = args.flat().filter((c): c is DiscordComponent => isLikelyComponent(c));
+        group.components = method === 'setItems' ? flat : [...group.components, ...flat];
+      }
+    }
+    return { kind: 'overflowGroup', data: group };
+  }
+
+  if (className === 'OverflowMenuBuilder') {
+    const menu: DiscordComponent = { type: 25, groups: [] };
+    for (const { method, args } of calls) {
+      if (method === 'setDisabled' && typeof args[0] === 'boolean') menu.disabled = args[0];
+      if (method === 'addGroups' || method === 'setGroups' || method === 'addMenuActionGroups') {
+        const flat = args.flat().filter(isOverflowMenuGroup);
+        menu.groups = method === 'setGroups' ? flat : [...(menu.groups ?? []), ...flat];
+      }
+      if (method === 'addItems' || method === 'setItems' || method === 'addMenuActionItems') {
+        const items = args.flat().filter((c): c is DiscordComponent => isLikelyComponent(c));
+        if (items.length) {
+          menu.groups = [...(menu.groups ?? []), { components: items }];
+        }
+      }
+    }
+    return { kind: 'component', data: menu };
+  }
+
   if (className === 'MediaGalleryItemBuilder') {
     const item: DiscordMediaGalleryItem = { media: { url: '' } };
     for (const { method, rawArgs, args } of calls) {
@@ -640,11 +851,9 @@ function extractBuilderChain(
   if (className === 'MediaGalleryBuilder') {
     const gallery: DiscordComponent = { type: 12, items: [] };
     for (const { method, args } of calls) {
-      if (method === 'addItems') {
-        const flat = args.flat().filter((it): it is DiscordMediaGalleryItem => {
-          return Boolean(it && typeof it === 'object' && 'media' in it);
-        });
-        gallery.items?.push(...flat);
+      if (method === 'addItems' || method === 'setItems') {
+        const flat = args.flat().filter((it): it is DiscordMediaGalleryItem => isMediaGalleryItem(it));
+        gallery.items = method === 'setItems' ? flat : [...(gallery.items ?? []), ...flat];
       }
     }
     return { kind: 'component', data: gallery };
@@ -656,7 +865,11 @@ function extractBuilderChain(
       if (method === 'addTextDisplayComponents') {
         const flat = args.flat().filter((item): item is DiscordComponent => isLikelyComponent(item));
         section.components?.push(...flat);
-      } else if (method === 'setButtonAccessory' || method === 'setThumbnailAccessory') {
+      } else if (
+        method === 'setButtonAccessory' ||
+        method === 'setThumbnailAccessory' ||
+        method === 'setOverflowMenuAccessory'
+      ) {
         if (isLikelyComponent(args[0])) section.accessory = args[0];
       }
     }
@@ -670,6 +883,8 @@ function extractBuilderChain(
         const url = astToText(rawArgs[0], symbols, pos);
         if (url) thumb.media = { url };
       }
+      if (method === 'setDescription') thumb.description = astToText(rawArgs[0], symbols, pos);
+      if (method === 'setSize' && typeof args[0] === 'number') thumb.size = args[0];
       if (method === 'setSpoiler' && typeof args[0] === 'boolean') thumb.spoiler = args[0];
     }
     return { kind: 'component', data: thumb };
@@ -720,9 +935,9 @@ function extractBuilderChain(
   if (className === 'ActionRowBuilder') {
     const row: DiscordComponent = { type: 1, components: [] };
     for (const { method, args } of calls) {
-      if (method === 'addComponents') {
+      if (method === 'addComponents' || method === 'setComponents') {
         const flat = args.flat().filter((item): item is DiscordComponent => isLikelyComponent(item));
-        row.components?.push(...flat);
+        row.components = method === 'setComponents' ? flat : [...(row.components ?? []), ...flat];
       }
     }
     return { kind: 'component', data: row };
@@ -734,7 +949,14 @@ function extractBuilderChain(
       if (method === 'setLabel') btn.label = astToText(rawArgs[0], symbols, pos);
       if (method === 'setStyle' && typeof args[0] === 'number') btn.style = args[0];
       if (method === 'setCustomId') btn.custom_id = astToText(rawArgs[0], symbols, pos);
-      if (method === 'setURL') btn.url = astToText(rawArgs[0], symbols, pos);
+      if (method === 'setSKUId' || method === 'setSkuId') {
+        btn.sku_id = astToText(rawArgs[0], symbols, pos);
+        btn.style = 6;
+      }
+      if (method === 'setURL') {
+        btn.url = astToText(rawArgs[0], symbols, pos);
+        btn.style = 5;
+      }
       if (method === 'setDisabled' && typeof args[0] === 'boolean') btn.disabled = args[0];
       if (method === 'setEmoji') btn.emoji = astToText(rawArgs[0], symbols, pos);
     }

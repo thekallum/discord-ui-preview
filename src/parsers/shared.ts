@@ -1,8 +1,10 @@
 // src/parsers/shared.ts
 import {
   DiscordAttachment,
+  DiscordCollapsibleItem,
   DiscordComponent,
   DiscordEmbed,
+  DiscordMediaGalleryItem,
   DiscordMessageBlock,
   DiscordModal,
   ParsedPreview,
@@ -14,6 +16,7 @@ export const COMPONENT_TYPES: Record<string, number> = {
   ActionRow: 1,
   Button: 2,
   StringSelect: 3,
+  SelectMenu: 3,
   TextInput: 4,
   UserSelect: 5,
   RoleSelect: 6,
@@ -26,6 +29,11 @@ export const COMPONENT_TYPES: Record<string, number> = {
   File: 13,
   Separator: 14,
   Container: 17,
+  Label: 18,
+  Collapsible: 24,
+  OverflowMenu: 25,
+  MenuActionItem: 26,
+  ColorPicker: 28,
 };
 
 export const SELECT_COMPONENT_TYPES = new Set([3, 5, 6, 7, 8]);
@@ -36,6 +44,21 @@ export const BUTTON_STYLES: Record<string, number> = {
   Success: 3,
   Danger: 4,
   Link: 5,
+  Premium: 6,
+};
+
+export const MENU_ACTION_ITEM_STYLES: Record<string, number> = {
+  Default: 1,
+  Danger: 2,
+  Link: 3,
+};
+
+export const THUMBNAIL_SIZES: Record<string, number> = {
+  LargeResponsive: 0,
+  Large: 1,
+  MediumResponsive: 2,
+  Medium: 3,
+  Small: 4,
 };
 
 export const TEXT_INPUT_STYLES: Record<string, number> = {
@@ -67,7 +90,7 @@ export const DISCORD_COLORS: Record<string, number> = {
   default: 0x5865f2,
 };
 
-export const V2_TYPES = new Set([9, 10, 11, 12, 13, 14, 17]);
+export const V2_TYPES = new Set([9, 10, 11, 12, 13, 14, 17, 24, 25, 26]);
 
 export type PrimitiveConst = string | number | boolean;
 
@@ -87,6 +110,19 @@ const DEFAULT_SCAN_OPTS: ScanOptions = {
 };
 
 const PLACEHOLDER_REGEX = /\{([^{}\n]{1,80})\}/g;
+
+export function isMediaGalleryItem(item: unknown): item is DiscordMediaGalleryItem {
+  return Boolean(item && typeof item === 'object' && 'media' in item);
+}
+
+export function isCollapsibleItem(item: unknown): item is DiscordCollapsibleItem {
+  return Boolean(
+    item &&
+      typeof item === 'object' &&
+      'label' in item &&
+      Array.isArray((item as DiscordCollapsibleItem).components)
+  );
+}
 
 export function getLineNumber(text: string, index: number): number {
   let line = 1;
@@ -117,6 +153,8 @@ export function deriveBlockLabel(
   }
   if (varName) return varName;
   if (block.components.some((c) => c.type === 17)) return `Container #${index}`;
+  if (block.components.some((c) => c.type === 24)) return `Collapsible #${index}`;
+  if (block.components.some((c) => c.type === 25)) return `OverflowMenu #${index}`;
   if (block.embeds.length) return `Embed #${index}`;
   if (block.modals?.length) return `Modal #${index}`;
   if (block.components.length) return `Component #${index}`;
@@ -629,14 +667,19 @@ export function extractPlaceholdersFromText(text: string | undefined, target: Se
 
 function collectPlaceholdersFromComponent(comp: DiscordComponent, target: Set<string>): void {
   extractPlaceholdersFromText(comp.label, target);
+  extractPlaceholdersFromText(comp.description, target);
   extractPlaceholdersFromText(comp.content, target);
   extractPlaceholdersFromText(comp.placeholder, target);
   extractPlaceholdersFromText(comp.value, target);
   extractPlaceholdersFromText(comp.url, target);
+  extractPlaceholdersFromText(comp.sku_id, target);
   extractPlaceholdersFromText(comp.media?.url, target);
   extractPlaceholdersFromText(comp.file?.url, target);
   if (typeof comp.accent_color === 'string') {
     extractPlaceholdersFromText(comp.accent_color, target);
+  }
+  if (typeof comp.default === 'string') {
+    extractPlaceholdersFromText(comp.default, target);
   }
   if (typeof comp.emoji === 'string') {
     extractPlaceholdersFromText(comp.emoji, target);
@@ -652,9 +695,28 @@ function collectPlaceholdersFromComponent(comp: DiscordComponent, target: Set<st
   }
   if (Array.isArray(comp.items)) {
     for (const item of comp.items) {
-      extractPlaceholdersFromText(item.media?.url, target);
-      extractPlaceholdersFromText(item.description, target);
+      if (isMediaGalleryItem(item)) {
+        extractPlaceholdersFromText(item.media?.url, target);
+        extractPlaceholdersFromText(item.description, target);
+      } else if (isCollapsibleItem(item)) {
+        extractPlaceholdersFromText(item.label, target);
+        extractPlaceholdersFromText(item.description, target);
+        for (const child of item.components) {
+          collectPlaceholdersFromComponent(child, target);
+        }
+      }
     }
+  }
+  if (Array.isArray(comp.groups)) {
+    for (const group of comp.groups) {
+      extractPlaceholdersFromText(group.label, target);
+      for (const child of group.components ?? []) {
+        collectPlaceholdersFromComponent(child, target);
+      }
+    }
+  }
+  if (comp.component) {
+    collectPlaceholdersFromComponent(comp.component, target);
   }
   if (comp.components) {
     for (const child of comp.components) collectPlaceholdersFromComponent(child, target);
@@ -739,11 +801,14 @@ function applyVariablesToComponent(comp: DiscordComponent, variables: VariableMa
   return {
     ...comp,
     label: replacePlaceholders(comp.label, variables),
+    description: replacePlaceholders(comp.description, variables),
     content: replacePlaceholders(comp.content, variables),
     placeholder: replacePlaceholders(comp.placeholder, variables),
     value: replacePlaceholders(comp.value, variables),
     url: replacePlaceholders(comp.url, variables),
+    sku_id: replacePlaceholders(comp.sku_id, variables),
     accent_color: replaceColorPlaceholder(comp.accent_color, variables),
+    default: replaceColorPlaceholder(comp.default, variables),
     emoji: typeof comp.emoji === 'string' ? replacePlaceholders(comp.emoji, variables) : comp.emoji,
     media: comp.media ? { url: replacePlaceholders(comp.media.url, variables) ?? comp.media.url } : undefined,
     file: comp.file ? { url: replacePlaceholders(comp.file.url, variables) ?? comp.file.url } : undefined,
@@ -753,11 +818,27 @@ function applyVariablesToComponent(comp: DiscordComponent, variables: VariableMa
       description: replacePlaceholders(opt.description, variables),
       emoji: typeof opt.emoji === 'string' ? replacePlaceholders(opt.emoji, variables) : opt.emoji,
     })),
-    items: comp.items?.map((item) => ({
-      ...item,
-      media: { url: replacePlaceholders(item.media?.url, variables) ?? item.media?.url ?? '' },
-      description: replacePlaceholders(item.description, variables),
+    items: comp.items?.map((item) => {
+      if (isMediaGalleryItem(item)) {
+        return {
+          ...item,
+          media: { url: replacePlaceholders(item.media?.url, variables) ?? item.media?.url ?? '' },
+          description: replacePlaceholders(item.description, variables),
+        };
+      }
+      return {
+        ...item,
+        label: replacePlaceholders(item.label, variables) ?? item.label,
+        description: replacePlaceholders(item.description, variables),
+        components: item.components.map((c) => applyVariablesToComponent(c, variables)),
+      };
+    }),
+    groups: comp.groups?.map((group) => ({
+      ...group,
+      label: replacePlaceholders(group.label, variables),
+      components: (group.components ?? []).map((c) => applyVariablesToComponent(c, variables)),
     })),
+    component: comp.component ? applyVariablesToComponent(comp.component, variables) : undefined,
     components: comp.components?.map((c) => applyVariablesToComponent(c, variables)),
     accessory: comp.accessory ? applyVariablesToComponent(comp.accessory, variables) : undefined,
   };
@@ -954,7 +1035,7 @@ export function isLikelyComponent(obj: unknown): obj is DiscordComponent {
   const c = obj as Record<string, unknown>;
   return (
     typeof c.type === 'number' &&
-    [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 17].includes(c.type)
+    [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 17, 18, 24, 25, 26, 28].includes(c.type)
   );
 }
 
@@ -1042,11 +1123,49 @@ export function validateMessages(messages: DiscordMessageBlock[]): ValidationIss
     const walkComponents = (list: DiscordComponent[]) => {
       for (const comp of list) {
         if (comp.type === 1 && (comp.components?.length ?? 0) > 5) {
-          issues.push({ severity: 'error', message: `${msgPrefix}ActionRow suporta no máximo 5 botões por linha.` });
+          issues.push({
+            severity: 'error',
+            message: `${msgPrefix}ActionRow suporta no máximo 5 botões ou Overflow Menus por linha.`,
+          });
         }
-        if (comp.type === 2 && (comp.label?.length ?? 0) > 80) {
-          issues.push({ severity: 'error', message: `${msgPrefix}Botão "${comp.label?.slice(0, 20)}..." excede 80 caracteres.` });
+
+        if (comp.type === 2) {
+          if ((comp.label?.length ?? 0) > 80) {
+            issues.push({
+              severity: 'error',
+              message: `${msgPrefix}Botão "${comp.label?.slice(0, 20)}..." excede 80 caracteres.`,
+            });
+          }
+          if (comp.style === 5) {
+            if (comp.url && comp.url.length > 512) {
+              issues.push({
+                severity: 'error',
+                message: `${msgPrefix}URL do botão Link excede 512 caracteres (${comp.url.length}/512).`,
+              });
+            }
+            if (comp.custom_id) {
+              issues.push({
+                severity: 'error',
+                message: `${msgPrefix}Botões Link não podem definir custom_id.`,
+              });
+            }
+          }
+          if (comp.style === 6) {
+            if (!comp.sku_id) {
+              issues.push({
+                severity: 'error',
+                message: `${msgPrefix}Botões Premium (style 6) exigem sku_id.`,
+              });
+            }
+            if (comp.custom_id || comp.label || comp.url || comp.emoji) {
+              issues.push({
+                severity: 'error',
+                message: `${msgPrefix}Botões Premium não podem conter custom_id, label, url ou emoji.`,
+              });
+            }
+          }
         }
+
         if (SELECT_COMPONENT_TYPES.has(comp.type)) {
           if ((comp.placeholder?.length ?? 0) > 150) {
             issues.push({
@@ -1054,13 +1173,45 @@ export function validateMessages(messages: DiscordMessageBlock[]): ValidationIss
               message: `${msgPrefix}Placeholder do Select Menu excede 150 caracteres (${comp.placeholder?.length}/150).`,
             });
           }
-          if (comp.type === 3 && (comp.options?.length ?? 0) > 25) {
+          if (comp.min_values !== undefined && (comp.min_values < 0 || comp.min_values > 25)) {
             issues.push({
               severity: 'error',
-              message: `${msgPrefix}StringSelect suporta no máximo 25 opções (encontradas: ${comp.options?.length}).`,
+              message: `${msgPrefix}min_values do Select Menu deve ficar entre 0 e 25 (atual: ${comp.min_values}).`,
             });
           }
+          if (comp.max_values !== undefined && (comp.max_values < 1 || comp.max_values > 25)) {
+            issues.push({
+              severity: 'error',
+              message: `${msgPrefix}max_values do Select Menu deve ficar entre 1 e 25 (atual: ${comp.max_values}).`,
+            });
+          }
+          if (
+            comp.min_values !== undefined &&
+            comp.max_values !== undefined &&
+            comp.min_values > comp.max_values
+          ) {
+            issues.push({
+              severity: 'error',
+              message: `${msgPrefix}Select Menu: min_values (${comp.min_values}) não pode ser maior que max_values (${comp.max_values}).`,
+            });
+          }
+          if (comp.type === 3) {
+            const optCount = comp.options?.length ?? 0;
+            if (optCount > 25) {
+              issues.push({
+                severity: 'error',
+                message: `${msgPrefix}StringSelect suporta no máximo 25 opções (encontradas: ${optCount}).`,
+              });
+            }
+            if (optCount > 0 && comp.max_values !== undefined && comp.max_values > optCount) {
+              issues.push({
+                severity: 'error',
+                message: `${msgPrefix}StringSelect: max_values (${comp.max_values}) excede a quantidade de opções (${optCount}).`,
+              });
+            }
+          }
         }
+
         if (comp.type === 4) {
           if ((comp.label?.length ?? 0) > 45) {
             issues.push({
@@ -1081,12 +1232,110 @@ export function validateMessages(messages: DiscordMessageBlock[]): ValidationIss
             });
           }
         }
+
+        if (comp.type === 11 && comp.size !== undefined && (comp.size < 0 || comp.size > 4)) {
+          issues.push({
+            severity: 'error',
+            message: `${msgPrefix}ThumbnailSize inválido (${comp.size}). Use valores de 0 a 4.`,
+          });
+        }
+
         if (comp.type === 12 && (comp.items?.length ?? 0) > 10) {
           issues.push({
             severity: 'error',
             message: `${msgPrefix}MediaGallery suporta no máximo 10 mídias (encontradas: ${comp.items?.length}).`,
           });
         }
+
+        if (comp.type === 18) {
+          if ((comp.label?.length ?? 0) > 45) {
+            issues.push({
+              severity: 'error',
+              message: `${msgPrefix}Label excede 45 caracteres (${comp.label?.length}/45).`,
+            });
+          }
+          if ((comp.description?.length ?? 0) > 100) {
+            issues.push({
+              severity: 'error',
+              message: `${msgPrefix}Descrição do Label excede 100 caracteres (${comp.description?.length}/100).`,
+            });
+          }
+          if (comp.component) walkComponents([comp.component]);
+        }
+
+        if (comp.type === 24) {
+          const items = (comp.items ?? []).filter(isCollapsibleItem);
+          if (items.length === 0 || items.length > 10) {
+            issues.push({
+              severity: 'error',
+              message: `${msgPrefix}Collapsible exige entre 1 e 10 itens (encontrados: ${items.length}).`,
+            });
+          }
+          for (const item of items) {
+            if (item.label.length > 80) {
+              issues.push({
+                severity: 'error',
+                message: `${msgPrefix}Título do item do Collapsible excede 80 caracteres (${item.label.length}/80).`,
+              });
+            }
+            walkComponents(item.components);
+          }
+        }
+
+        if (comp.type === 25) {
+          const groups = comp.groups ?? [];
+          if (groups.length === 0) {
+            issues.push({
+              severity: 'warning',
+              message: `${msgPrefix}OverflowMenu não possui nenhum grupo de ações.`,
+            });
+          }
+          groups.forEach((group, gIdx) => {
+            if ((group.label?.length ?? 0) > 80) {
+              issues.push({
+                severity: 'error',
+                message: `${msgPrefix}OverflowMenu, grupo #${gIdx + 1}: label excede 80 caracteres (${group.label?.length}/80).`,
+              });
+            }
+            const itemCount = group.components?.length ?? 0;
+            if (itemCount === 0 || itemCount > 8) {
+              issues.push({
+                severity: 'error',
+                message: `${msgPrefix}OverflowMenu, grupo #${gIdx + 1}: suporta entre 1 e 8 MenuActionItems (encontrados: ${itemCount}).`,
+              });
+            }
+            walkComponents(group.components ?? []);
+          });
+        }
+
+        if (comp.type === 26) {
+          if ((comp.label?.length ?? 0) > 80) {
+            issues.push({
+              severity: 'error',
+              message: `${msgPrefix}MenuActionItem: label excede 80 caracteres (${comp.label?.length}/80).`,
+            });
+          }
+          if ((comp.description?.length ?? 0) > 100) {
+            issues.push({
+              severity: 'error',
+              message: `${msgPrefix}MenuActionItem: descrição excede 100 caracteres (${comp.description?.length}/100).`,
+            });
+          }
+          if (comp.style === 3 && comp.url && comp.url.length > 512) {
+            issues.push({
+              severity: 'error',
+              message: `${msgPrefix}MenuActionItem (Link): URL excede 512 caracteres (${comp.url.length}/512).`,
+            });
+          }
+        }
+
+        if (comp.type === 28 && (comp.custom_id?.length ?? 0) > 100) {
+          issues.push({
+            severity: 'error',
+            message: `${msgPrefix}ColorPicker: custom_id excede 100 caracteres (${comp.custom_id?.length}/100).`,
+          });
+        }
+
         if (comp.components) walkComponents(comp.components);
         if (comp.accessory) walkComponents([comp.accessory]);
       }

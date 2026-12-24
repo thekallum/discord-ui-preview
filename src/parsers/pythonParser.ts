@@ -1,11 +1,13 @@
 // src/parsers/pythonParser.ts
 import {
   DiscordAttachment,
+  DiscordCollapsibleItem,
   DiscordComponent,
   DiscordEmbed,
   DiscordMediaGalleryItem,
   DiscordMessageBlock,
   DiscordModal,
+  DiscordOverflowMenuGroup,
   DiscordSelectOption,
   ParsedPreview,
 } from '../types';
@@ -17,6 +19,7 @@ import {
   isLikelyComponent,
   isLikelyEmbed,
   isLikelyModal,
+  MENU_ACTION_ITEM_STYLES,
   normalizeAttachment,
   parseColorValue,
   PrimitiveConst,
@@ -24,6 +27,7 @@ import {
   ScanOptions,
   SELECT_COMPONENT_TYPES,
   splitTopLevel,
+  THUMBNAIL_SIZES,
   unquoteString,
 } from './shared';
 
@@ -41,6 +45,7 @@ const PY_BUTTON_STYLES: Record<string, number> = {
   red: 4,
   link: 5,
   url: 5,
+  premium: 6,
 };
 
 const PY_SELECT_TYPES: Record<string, number> = {
@@ -156,6 +161,13 @@ function parsePyBool(raw: string | undefined): boolean | undefined {
   return undefined;
 }
 
+function parsePyInt(raw: string | undefined): number | undefined {
+  if (!raw) return undefined;
+  const s = raw.trim();
+  if (/^-?\d+$/.test(s)) return Number(s);
+  return undefined;
+}
+
 function parsePyButtonStyle(raw: string | undefined): number {
   if (!raw) return 1;
   const s = raw.trim();
@@ -165,11 +177,41 @@ function parsePyButtonStyle(raw: string | undefined): number {
   return PY_BUTTON_STYLES[key] ?? 1;
 }
 
+function parsePyMenuActionStyle(raw: string | undefined): number {
+  if (!raw) return 1;
+  const s = raw.trim();
+  if (/^\d+$/.test(s)) return Number(s);
+  const token = (s.split('.').pop() ?? s).replace(/[_-]/g, '').toLowerCase();
+  for (const [k, v] of Object.entries(MENU_ACTION_ITEM_STYLES)) {
+    if (k.toLowerCase() === token) return v;
+  }
+  return 1;
+}
+
+function parsePyThumbnailSize(raw: string | undefined): number | undefined {
+  if (!raw) return undefined;
+  const s = raw.trim();
+  if (/^\d+$/.test(s)) return Number(s);
+  const token = (s.split('.').pop() ?? s).replace(/[_-]/g, '').toLowerCase();
+  for (const [k, v] of Object.entries(THUMBNAIL_SIZES)) {
+    if (k.toLowerCase() === token) return v;
+  }
+  return undefined;
+}
+
 function parsePyTextStyle(raw: string | undefined): number {
   if (!raw) return 1;
   const s = raw.trim().toLowerCase();
   if (s === '2' || s.includes('paragraph') || s.includes('long')) return 2;
   return 1;
+}
+
+function splitListOrPositional(rawList: string | undefined, positional: string[]): string[] {
+  const trimmed = rawList?.trim();
+  if (trimmed && trimmed.startsWith('[') && trimmed.endsWith(']')) {
+    return splitTopLevel(trimmed.slice(1, -1), ',', PY_OPTS);
+  }
+  return positional;
 }
 
 function parsePySelectOption(expr: string, constants: Map<string, PrimitiveConst>): DiscordSelectOption | null {
@@ -210,10 +252,58 @@ function parsePyGalleryItem(expr: string, constants: Map<string, PrimitiveConst>
   };
 }
 
+function parsePyCollapsibleItem(
+  expr: string,
+  constants: Map<string, PrimitiveConst>
+): DiscordCollapsibleItem | null {
+  const s = expr.trim();
+  const m = s.match(/^(?:[a-zA-Z_][\w.]*\.)?CollapsibleItem\s*\(/);
+  if (!m) return null;
+  const openIdx = s.indexOf('(');
+  const closeIdx = findMatchingDelimiter(s, openIdx, '(', ')', PY_OPTS);
+  if (closeIdx === -1) return null;
+
+  const args = parsePyArgs(s.slice(openIdx + 1, closeIdx));
+  const label = resolveDynamicText(args.named.label ?? args.positional[0], constants, PY_OPTS) ?? 'Detalhes';
+  const description = resolveDynamicText(args.named.description, constants, PY_OPTS);
+  const expanded = parsePyBool(args.named.expanded);
+
+  const compExprs = args.named.components
+    ? splitListOrPositional(args.named.components, [])
+    : args.positional.slice(args.named.label ? 0 : 1);
+
+  const components = compExprs
+    .map((p) => parsePyComponent(p, constants))
+    .filter((c): c is DiscordComponent => c !== null);
+
+  return { label, description, expanded, components };
+}
+
+function parsePyOverflowMenuGroup(
+  expr: string,
+  constants: Map<string, PrimitiveConst>
+): DiscordOverflowMenuGroup | null {
+  const s = expr.trim();
+  const m = s.match(/^(?:[a-zA-Z_][\w.]*\.)?(?:OverflowMenuGroup|MenuActionGroup)\s*\(/);
+  if (!m) return null;
+  const openIdx = s.indexOf('(');
+  const closeIdx = findMatchingDelimiter(s, openIdx, '(', ')', PY_OPTS);
+  if (closeIdx === -1) return null;
+
+  const args = parsePyArgs(s.slice(openIdx + 1, closeIdx));
+  const label = resolveDynamicText(args.named.label, constants, PY_OPTS);
+  const rawItems = splitListOrPositional(args.named.items ?? args.named.components, args.positional);
+  const components = rawItems
+    .map((p) => parsePyComponent(p, constants))
+    .filter((c): c is DiscordComponent => c !== null);
+
+  return { label, components };
+}
+
 function parsePyComponent(expr: string, constants: Map<string, PrimitiveConst>): DiscordComponent | null {
   const s = expr.trim();
   const ctorMatch = s.match(
-    /^(?:[a-zA-Z_][\w.]*\.)?(Container|TextDisplay|Separator|Section|ActionRow|Button|Thumbnail|File|TextInput|Select|StringSelect|UserSelect|RoleSelect|MentionableSelect|ChannelSelect|MediaGallery)\s*\(/
+    /^(?:[a-zA-Z_][\w.]*\.)?(Container|TextDisplay|Separator|Section|ActionRow|Button|Thumbnail|File|TextInput|Select|StringSelect|UserSelect|RoleSelect|MentionableSelect|ChannelSelect|MediaGallery|Label|Collapsible|OverflowMenu|MenuActionItem|ColorPicker)\s*\(/
   );
   if (!ctorMatch) return null;
 
@@ -239,15 +329,17 @@ function parsePyComponent(expr: string, constants: Map<string, PrimitiveConst>):
   if (name === 'Thumbnail') {
     const rawUrl = args.named.media ?? args.named.url ?? args.positional[0];
     const url = resolveDynamicText(rawUrl, constants, PY_OPTS);
-    return url ? { type: 11, media: { url } } : { type: 11 };
+    return {
+      type: 11,
+      media: url ? { url } : undefined,
+      description: resolveDynamicText(args.named.description, constants, PY_OPTS),
+      size: parsePyThumbnailSize(args.named.size),
+      spoiler: parsePyBool(args.named.spoiler),
+    };
   }
 
   if (name === 'MediaGallery') {
-    const rawList = args.named.items?.trim();
-    const rawItems =
-      rawList && rawList.startsWith('[') && rawList.endsWith(']')
-        ? splitTopLevel(rawList.slice(1, -1), ',', PY_OPTS)
-        : args.positional;
+    const rawItems = splitListOrPositional(args.named.items, args.positional);
     const items = rawItems
       .map((item) => parsePyGalleryItem(item, constants))
       .filter((it): it is DiscordMediaGalleryItem => it !== null);
@@ -265,8 +357,18 @@ function parsePyComponent(expr: string, constants: Map<string, PrimitiveConst>):
     const emoji = resolveDynamicText(args.named.emoji, constants, PY_OPTS);
     const url = resolveDynamicText(args.named.url, constants, PY_OPTS);
     const customId = resolveDynamicText(args.named.custom_id, constants, PY_OPTS);
-    const style = url ? 5 : parsePyButtonStyle(args.named.style);
-    return { type: 2, style, label, emoji, url, custom_id: customId, disabled: parsePyBool(args.named.disabled) };
+    const skuId = resolveDynamicText(args.named.sku_id, constants, PY_OPTS);
+    const style = skuId ? 6 : url ? 5 : parsePyButtonStyle(args.named.style);
+    return {
+      type: 2,
+      style,
+      label,
+      emoji,
+      url,
+      custom_id: customId,
+      sku_id: skuId,
+      disabled: parsePyBool(args.named.disabled),
+    };
   }
 
   if (name === 'TextInput') {
@@ -278,6 +380,84 @@ function parsePyComponent(expr: string, constants: Map<string, PrimitiveConst>):
       placeholder: resolveDynamicText(args.named.placeholder, constants, PY_OPTS),
       value: resolveDynamicText(args.named.default ?? args.named.value, constants, PY_OPTS),
       required: parsePyBool(args.named.required),
+      min_length: parsePyInt(args.named.min_length),
+      max_length: parsePyInt(args.named.max_length),
+    };
+  }
+
+  if (name === 'ColorPicker') {
+    const rawDefault = args.named.default ?? args.named.default_color ?? args.named.value;
+    return {
+      type: 28,
+      custom_id: resolveDynamicText(args.named.custom_id ?? args.positional[0], constants, PY_OPTS),
+      default: rawDefault ? parseColorValue(rawDefault, constants) : undefined,
+      required: parsePyBool(args.named.required),
+    };
+  }
+
+  if (name === 'Label') {
+    const rawInner = args.named.component ?? args.positional[1];
+    const innerComp = rawInner ? parsePyComponent(rawInner, constants) ?? undefined : undefined;
+    return {
+      type: 18,
+      label: resolveDynamicText(args.named.text ?? args.named.label ?? args.positional[0], constants, PY_OPTS),
+      description: resolveDynamicText(args.named.description, constants, PY_OPTS),
+      component: innerComp,
+    };
+  }
+
+  if (name === 'Collapsible') {
+    const rawItems = splitListOrPositional(args.named.items, args.positional);
+    const items = rawItems
+      .map((item) => parsePyCollapsibleItem(item, constants))
+      .filter((it): it is DiscordCollapsibleItem => it !== null);
+    return { type: 24, items };
+  }
+
+  if (name === 'MenuActionItem') {
+    const url = resolveDynamicText(args.named.url, constants, PY_OPTS);
+    return {
+      type: 26,
+      label: resolveDynamicText(args.named.label ?? args.positional[0], constants, PY_OPTS),
+      description: resolveDynamicText(args.named.description, constants, PY_OPTS),
+      emoji: resolveDynamicText(args.named.emoji, constants, PY_OPTS),
+      url,
+      custom_id: resolveDynamicText(args.named.custom_id, constants, PY_OPTS),
+      style: url ? 3 : parsePyMenuActionStyle(args.named.style),
+      disabled: parsePyBool(args.named.disabled),
+    };
+  }
+
+  if (name === 'OverflowMenu') {
+    const rawGroups = splitListOrPositional(args.named.groups, args.positional);
+    const groups: DiscordOverflowMenuGroup[] = [];
+    const looseItems: DiscordComponent[] = [];
+
+    for (const entry of rawGroups) {
+      const grp = parsePyOverflowMenuGroup(entry, constants);
+      if (grp) {
+        groups.push(grp);
+      } else {
+        const comp = parsePyComponent(entry, constants);
+        if (comp && comp.type === 26) looseItems.push(comp);
+      }
+    }
+
+    if (args.named.items) {
+      for (const entry of splitListOrPositional(args.named.items, [])) {
+        const comp = parsePyComponent(entry, constants);
+        if (comp && comp.type === 26) looseItems.push(comp);
+      }
+    }
+
+    if (looseItems.length) {
+      groups.push({ components: looseItems });
+    }
+
+    return {
+      type: 25,
+      groups,
+      disabled: parsePyBool(args.named.disabled),
     };
   }
 
@@ -286,6 +466,8 @@ function parsePyComponent(expr: string, constants: Map<string, PrimitiveConst>):
       type: PY_SELECT_TYPES[name],
       placeholder: resolveDynamicText(args.named.placeholder, constants, PY_OPTS),
       custom_id: resolveDynamicText(args.named.custom_id, constants, PY_OPTS),
+      min_values: parsePyInt(args.named.min_values),
+      max_values: parsePyInt(args.named.max_values),
       disabled: parsePyBool(args.named.disabled),
     };
     const rawOpts = args.named.options?.trim();
@@ -365,7 +547,7 @@ function parsePyLiteral(raw: string, constants: Map<string, PrimitiveConst>): un
 }
 
 function wrapStandalonePyComponent(comp: DiscordComponent): DiscordComponent {
-  if (comp.type === 2 || SELECT_COMPONENT_TYPES.has(comp.type)) {
+  if (comp.type === 2 || comp.type === 25 || SELECT_COMPONENT_TYPES.has(comp.type)) {
     return { type: 1, components: [comp] };
   }
   return comp;
@@ -374,8 +556,8 @@ function wrapStandalonePyComponent(comp: DiscordComponent): DiscordComponent {
 function extractPythonModals(
   text: string,
   constants: Map<string, PrimitiveConst>
-): Array<{ line: number; className: string; modal: DiscordModal; endIdx: number }> {
-  const results: Array<{ line: number; className: string; modal: DiscordModal; endIdx: number }> = [];
+): Array<{ line: number; className: string; modal: DiscordModal; startIdx: number; endIdx: number }> {
+  const results: Array<{ line: number; className: string; modal: DiscordModal; startIdx: number; endIdx: number }> = [];
   const classRegex = /^([ \t]*)class\s+([A-Za-z_]\w*)\s*\(([^)]*(?:discord\.)?ui\.Modal[^)]*)\)\s*:/gm;
   let match: RegExpExecArray | null;
 
@@ -385,7 +567,6 @@ function extractPythonModals(
     const basesInner = match[3];
     const line = getLineNumber(text, match.index);
 
-    // Captura corpo da classe baseado na indentação
     const bodyStart = match.index + match[0].length;
     const restLines = text.slice(bodyStart).split('\n');
     let bodyLen = 0;
@@ -415,16 +596,29 @@ function extractPythonModals(
     }
 
     const modalComponents: DiscordComponent[] = [];
-    const inputRegex = /(?:[a-zA-Z_][\w.]*\.)?TextInput\s*\(/g;
+    const consumedSpans: Array<{ start: number; end: number }> = [];
+
+    const itemRegex = /(?:[a-zA-Z_][\w.]*\.)?(Label|TextInput|ColorPicker)\s*\(/g;
     let inMatch: RegExpExecArray | null;
-    while ((inMatch = inputRegex.exec(classBody)) !== null) {
+    while ((inMatch = itemRegex.exec(classBody)) !== null) {
+      if (consumedSpans.some((s) => inMatch!.index >= s.start && inMatch!.index <= s.end)) {
+        continue;
+      }
       const openIdx = inMatch.index + inMatch[0].length - 1;
       const closeIdx = findMatchingDelimiter(classBody, openIdx, '(', ')', PY_OPTS);
       if (closeIdx === -1) continue;
+
       const expr = classBody.slice(inMatch.index, closeIdx + 1);
       const comp = parsePyComponent(expr, constants);
-      if (comp && comp.type === 4) {
+      if (!comp) continue;
+
+      consumedSpans.push({ start: inMatch.index, end: closeIdx });
+      if (comp.type === 18) {
+        modalComponents.push(comp);
+      } else if (comp.type === 4) {
         modalComponents.push({ type: 1, components: [comp] });
+      } else if (comp.type === 28) {
+        modalComponents.push({ type: 18, label: comp.label ?? 'Cor', component: comp });
       }
     }
 
@@ -435,6 +629,7 @@ function extractPythonModals(
         title: title ?? className,
         components: modalComponents,
       },
+      startIdx: match.index,
       endIdx: bodyStart + bodyLen,
     });
   }
@@ -461,10 +656,7 @@ export function parsePythonDocument(text: string): ParsedPreview {
       line: item.line,
       ...block,
     });
-    const classPos = text.indexOf(`class ${item.className}`);
-    if (classPos !== -1) {
-      modalSpans.push({ start: classPos, end: item.endIdx });
-    }
+    modalSpans.push({ start: item.startIdx, end: item.endIdx });
   }
 
   // 1. Coleta discord.Embed(...) / Embed(...) preservando posição de cada declaração
@@ -567,9 +759,9 @@ export function parsePythonDocument(text: string): ParsedPreview {
     }
   }
 
-  // 4. Coleta Components V2, botões e Select Menus
+  // 4. Coleta Components V2, botões, Select Menus, Collapsible, OverflowMenu e ColorPicker
   const uiRegex =
-    /(?:(\b[a-zA-Z_]\w*)\s*=\s*)?(?:discord\.)?ui\.(Container|ActionRow|Section|TextDisplay|Separator|Button|MediaGallery|Select|StringSelect|UserSelect|RoleSelect|MentionableSelect|ChannelSelect)\s*\(/g;
+    /(?:(\b[a-zA-Z_]\w*)\s*=\s*)?(?:discord\.)?ui\.(Container|ActionRow|Section|TextDisplay|Thumbnail|Separator|Button|MediaGallery|Select|StringSelect|UserSelect|RoleSelect|MentionableSelect|ChannelSelect|Label|Collapsible|OverflowMenu|MenuActionItem|ColorPicker)\s*\(/g;
   let lastEnd = -1;
   while ((match = uiRegex.exec(text)) !== null) {
     if (match.index < lastEnd) continue;

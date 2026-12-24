@@ -66,17 +66,33 @@ export interface DiscordMediaGalleryItem {
   spoiler?: boolean;
 }
 
+export interface DiscordCollapsibleItem {
+  label: string;
+  description?: string;
+  expanded?: boolean;
+  components: DiscordComponent[];
+}
+
+export interface DiscordOverflowMenuGroup {
+  label?: string;
+  components: DiscordComponent[];
+}
+
 export interface DiscordComponent {
   type: number;
   // ActionRow / Container / Section
   components?: DiscordComponent[];
   accessory?: DiscordComponent;
   accent_color?: number | string;
-  // Button
+  // Label (type 18)
+  component?: DiscordComponent;
+  description?: string;
+  // Button (type 2) & MenuActionItem (type 26)
   style?: number;
   label?: string;
   emoji?: string | { name?: string; id?: string; animated?: boolean };
   custom_id?: string;
+  sku_id?: string;
   url?: string;
   disabled?: boolean;
   // Select Menus (types 3, 5, 6, 7, 8) e TextInput (type 4)
@@ -88,12 +104,17 @@ export interface DiscordComponent {
   required?: boolean;
   min_length?: number;
   max_length?: number;
+  // ColorPicker (type 28)
+  default?: number | string;
   // TextDisplay (type 10)
   content?: string;
   // Thumbnail (type 11)
   media?: { url: string };
-  // MediaGallery (type 12)
-  items?: DiscordMediaGalleryItem[];
+  size?: number;
+  // MediaGallery (type 12) e Collapsible (type 24)
+  items?: Array<DiscordMediaGalleryItem | DiscordCollapsibleItem>;
+  // OverflowMenu (type 25)
+  groups?: DiscordOverflowMenuGroup[];
   // File (type 13)
   file?: { url: string };
   spoiler?: boolean;
