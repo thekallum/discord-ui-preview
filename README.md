@@ -16,7 +16,7 @@
 
 **Preview, validate, and export Discord Embeds, Components V2, and Modals without leaving VS Code.**
 <br>
-Watch your messages, buttons, Select Menus, MediaGallery, containers, modals, and attachments render in real time as you code — with a **smart variable simulator powered by native VS Code AI (`vscode.lm`)**, **one-click JSON export**, **native settings**, and support for **12 languages**.
+Watch your messages, buttons, Select Menus, MediaGallery, Collapsibles, Overflow Menus, Color Pickers, containers, modals, and attachments render in real time as you code — with a **smart variable simulator powered by native VS Code AI**, **one-click JSON export**, **native settings**, and support for **12 languages**.
 
 [📥 Install in VS Code](https://marketplace.visualstudio.com/items?itemName=thekallum.embed-ui-preview) • [🐛 Report Bug](https://github.com/thekallum/discord-ui-preview/issues) • [💡 Request Feature](https://github.com/thekallum/discord-ui-preview/issues)
 
@@ -45,7 +45,7 @@ Watch your messages, buttons, Select Menus, MediaGallery, containers, modals, an
 
 **Discord UI Live Preview** eliminates the back-and-forth between your editor and a test server just to check colors, field alignment, dynamic values, modal dialogs, or **Components V2** hierarchy.
 
-The extension parses your code **100% statically** (without running your bot), automatically resolves local constants and multiline strings, turns dynamic expressions into interactive placeholders, and renders a faithful preview of the current Discord desktop client right next to your code.
+The extension parses your code **100% statically** (without running your bot), automatically resolves local constants, callback builders, and multiline strings, turns dynamic expressions into interactive placeholders, and renders a faithful preview of the current Discord desktop client right next to your code.
 
 <div align="center">
   <img src="https://i.imgur.com/tXw5cpr.gif" width="800" alt="Discord UI Live Preview Demo" />
@@ -54,11 +54,11 @@ The extension parses your code **100% statically** (without running your bot), a
 ### Key Features
 - **⚡ Instant Live Updates:** Edit text, colors, emojis, buttons, or modal fields and see changes immediately.
 - **🌐 12 Languages & Formats:** Supports **TypeScript/JavaScript**, **Python**, **Rust**, **Lua**, **Kotlin**, **Go**, **C#**, **Java**, **C++**, **PHP**, **YAML**, and **JSON/JSONC**.
-- **🧩 Embeds, Components V2 & Modals:** Renders legacy Embeds, `Container`, `TextDisplay`, `Section`, `Thumbnail`, `MediaGallery`, `Separator`, `File`, `ActionRow`, `Button`, **interactive Select Menus** (`String`, `User`, `Role`, `Mentionable`, `Channel`), **Modals (`Short` & `Paragraph` `TextInput`)**, message `content`, and attachments.
+- **🧩 Embeds, Components V2 & Modals:** Renders legacy Embeds, `Container`, `TextDisplay`, `Section`, `Thumbnail` (with `ThumbnailSize` variants & spoiler reveal), `MediaGallery`, `Collapsible` (expand/collapse), `OverflowMenu` & `MenuActionItem` (interactive popover groups), `Separator`, `File`, `ActionRow`, `Button` (including `Premium` buttons with `sku_id`), **interactive Select Menus** (`String`, `User`, `Role`, `Mentionable`, `Channel`), **Modals (`Short` & `Paragraph` `TextInput`, `Label`, and interactive `ColorPicker`)**, message `content`, and attachments.
 - **📋 One-Click Copy JSON:** Export clean, webhook/Discohook-ready JSON payloads from any card, with simulated variables applied and automatic `"flags": 32768` for Components V2.
 - **📝 Full Discord Markdown:** Renders fenced code blocks with language headers, single/multiline quotes (`>` and `>>>`), clickable spoilers (`||text||`), dynamic timestamps (`<t:unix:style>`), static/animated custom emojis (`<:name:id>` / `<a:name:id>`), underline, strikethrough, and native mentions.
-- **✨ Contextual AI Fill (`vscode.lm`):** Generate realistic placeholder values matching your blocks' language and context using the native chat models already configured in VS Code (such as GitHub Copilot) — on demand and with no API keys required.
-- **🧪 Smart Variable Simulator:** Populate dynamic variables (`${ticketId}`, `f"{user.mention}"`, dynamic colors, URLs), click directly on `{variable}` pills inside the preview, generate instant offline samples, or save shareable presets to `.discord-preview.json`. When focusing a single block, the simulator automatically scopes down to only the variables used by that block.
+- **✨ Contextual AI Fill:** Generate realistic placeholder values matching your blocks' language and context using the native chat models already configured in VS Code (such as GitHub Copilot) — on demand and with no API keys required.
+- **🧪 Smart Variable Simulator:** Populate dynamic variables (`${ticketId}`, `f"{user.mention}"`, dynamic colors, URLs, SKU IDs), click directly on `{variable}` pills inside the preview, generate instant offline samples, or save shareable presets to `.discord-preview.json`. When focusing a single block, the simulator automatically scopes down to only the variables used by that block.
 - **📐 Flexible & Resizable Layout:** Dock the simulator to the **Top** (horizontal) or **Left / Right** (single-column vertical with compact SVG buttons), drag the divider to resize, and keep your preferences persisted automatically.
 - **⚙️ Customization & Automatic Localization:** Customize bot name, bot avatar URL, default theme (`auto`, `dark`, or `light`), and CodeLens visibility in `settings.json`, with automatic **English (EN)** and **Portuguese (PT-BR)** UI localization.
 - **🎯 Inline Individual Preview (CodeLens):** A subtle preview button appears above every Embed, Component, or Modal in your editor to isolate that block in a single click.
@@ -70,18 +70,18 @@ The extension parses your code **100% statically** (without running your bot), a
 
 | Language / Format | Extensions | Recognized Libraries & Patterns |
 | :--- | :--- | :--- |
-| **TypeScript / JavaScript** | `.ts`, `.tsx`, `.js`, `.jsx` | `discord.js` (`EmbedBuilder`, `ModalBuilder`, `TextInputBuilder`, `*SelectMenuBuilder`, `ContainerBuilder`, `SectionBuilder`, `TextDisplayBuilder`, `ThumbnailBuilder`, `MediaGalleryBuilder`, `SeparatorBuilder`, `FileBuilder`, `ActionRowBuilder`, `ButtonBuilder`, `AttachmentBuilder`), local constants, and object literals |
-| **Python** | `.py` | `discord.py`, `py-cord`, `nextcord` (`Embed`, `add_field`, `set_footer`, `ui.Modal`, `ui.TextInput`, `ui.Select` / `*Select`, `ui.Container`, `ui.TextDisplay`, `ui.MediaGallery`, `ui.Separator`, `ui.Section`, `ui.ActionRow`, `ui.Button`, `@ui.button`, `File`, local constants, implicit multiline strings, and `dict`) |
-| **Rust** | `.rs` | `serenity`, `poise`, `twilight` (`CreateEmbed::new`, `CreateButton`, `CreateSelectMenu`, `CreateInputText`, `CreateModal`, `CreateActionRow`) |
+| **TypeScript / JavaScript** | `.ts`, `.tsx`, `.js`, `.jsx` | `discord.js` / `@discordjs/builders` (`EmbedBuilder`, `ModalBuilder`, `LabelBuilder`, `TextInputBuilder`, `ColorPickerBuilder`, `*SelectMenuBuilder`, `ContainerBuilder`, `SectionBuilder`, `TextDisplayBuilder`, `ThumbnailBuilder` + `setSize()`, `MediaGalleryBuilder`, `CollapsibleBuilder`, `OverflowMenuBuilder`, `MenuActionItemBuilder`, `SeparatorBuilder`, `FileBuilder`, `ActionRowBuilder`, `ButtonBuilder` + `setSKUId()`, `AttachmentBuilder`), callback builders, local constants, and object literals |
+| **Python** | `.py` | `discord.py`, `py-cord`, `nextcord` (`Embed`, `add_field`, `set_footer`, `ui.Modal`, `ui.Label`, `ui.TextInput`, `ui.ColorPicker`, `ui.Select` / `*Select`, `ui.Container`, `ui.TextDisplay`, `ui.Thumbnail`, `ui.MediaGallery`, `ui.Collapsible`, `ui.OverflowMenu`, `ui.MenuActionItem`, `ui.Separator`, `ui.Section`, `ui.ActionRow`, `ui.Button` + `sku_id`, `@ui.button`, `File`, local constants, implicit multiline strings, and `dict`) |
+| **Rust** | `.rs` | `serenity`, `poise`, `twilight` (`CreateEmbed::new`, `CreateButton` + `new_premium`, `CreateSelectMenu`, `CreateInputText`, `CreateModal`, `CreateActionRow`, `CreateCollapsible`, `CreateOverflowMenu`, `CreateColorPicker`) |
 | **Lua** | `.lua` | `Discordia` (Luvit) and Lua table webhook payloads (widely used in **FiveM**, **Roblox**, and **MTA**), with `..` concatenation and local constants |
-| **Kotlin** | `.kt`, `.kts` | Hybrid support: `JDA` builders (`EmbedBuilder`, `Button.*`, `Modal.create`) and **Kord DSL** (`embed { ... }`, `actionRow { ... }`, `modal { ... }`) |
+| **Kotlin** | `.kt`, `.kts` | Hybrid support: `JDA` builders (`EmbedBuilder`, `Button.*` + `Button.premium`, `Modal.create`) and **Kord DSL** (`embed { ... }`, `actionRow { ... }`, `modal { ... }`) |
 | **Go** | `.go` | `discordgo` (`MessageEmbed`, `MessageSend`, `WebhookParams`, `InteractionResponseData`, `ActionsRow`, `Button`, `SelectMenu`, `TextInput`) |
-| **C#** | `.cs` | `Discord.Net` (`EmbedBuilder`, object initializers `{ Title = ... }`, `ButtonBuilder`, `SelectMenuBuilder`, `TextInputBuilder`, `ModalBuilder`, `ComponentBuilder`, `ContainerBuilder`, `TextDisplayBuilder`, `MediaGalleryBuilder`) |
-| **Java** | `.java` | `JDA` (`EmbedBuilder`, `Button.primary/secondary/success/danger/link`, `StringSelectMenu.create`, `TextInput.create`, `Modal.create`, `ActionRow.of`) |
+| **C#** | `.cs` | `Discord.Net` (`EmbedBuilder`, object initializers `{ Title = ... }`, `ButtonBuilder`, `SelectMenuBuilder`, `TextInputBuilder`, `ModalBuilder`, `LabelBuilder`, `ColorPickerBuilder`, `ComponentBuilder`, `ContainerBuilder`, `TextDisplayBuilder`, `ThumbnailBuilder`, `MediaGalleryBuilder`, `CollapsibleBuilder`, `OverflowMenuBuilder`, `MenuActionItemBuilder`) |
+| **Java** | `.java` | `JDA` (`EmbedBuilder`, `Button.primary/secondary/success/danger/link/premium`, `StringSelectMenu.create`, `TextInput.create`, `Modal.create`, `ActionRow.of`, `Collapsible.of`, `OverflowMenu.of`, `ColorPicker.create`) |
 | **C++** | `.cpp`, `.cc`, `.hpp` | `D++ (DPP)` (`dpp::embed`, `dpp::component`, `dpp::interaction_modal_response`) |
 | **PHP** | `.php` | `DiscordPHP` and associative array webhook payloads (`['embeds' => [...]]` and `array(...)`) |
-| **YAML** | `.yml`, `.yaml` | Message templates, single/multiple embeds, multiline descriptions (`|` and `>`), Components V2, and Modals |
-| **JSON / JSONC** | `.json`, `.jsonc` | Raw Embed payloads, full messages, Components V2, and Modals (with or without comments) |
+| **YAML** | `.yml`, `.yaml` | Message templates, single/multiple embeds, multiline descriptions (`|` and `>`), Components V2 (including `Collapsible`, `OverflowMenu`, `ThumbnailSize`), and Modals (`ColorPicker`) |
+| **JSON / JSONC** | `.json`, `.jsonc` | Raw Embed payloads, full messages, Components V2 (`type 17`, `24`, `25`, `26`, `11` with `size`), and Modals (`type 18`, `28`) |
 
 > [!NOTE]
 > All parsing is performed via local static analysis on the open file without executing your bot code or reading tokens/`.env` files. Structures imported dynamically across external modules may require manual values in the simulator.
@@ -156,7 +156,7 @@ Constants declared in the same file (such as `const MAX_WARNINGS = 3` or `BOT_NA
 
 1. Click the **`{ }`** icon in the top-right corner of the preview — or click directly on any **`{variable}`** badge inside a card.
 2. **Automatic filling (AI or Offline):**
-   - **Fill with AI (sparkles icon):** uses VS Code's native `vscode.lm` API (e.g., GitHub Copilot) to generate context-aware values in the same language as your embed, including valid hex colors, mentions, URLs, and IDs. Requests are cancellable and only run when you click the button.
+   - **Fill with AI (sparkles icon):** uses VS Code's native AI (e.g., GitHub Copilot) to generate context-aware values in the same language as your embed, including valid hex colors, mentions, URLs, and IDs. Requests are cancellable and only run when you click the button.
    - **Fill examples (lightning icon):** instant, 100% offline local filling — ideal when no AI model is active in VS Code.
 3. **Automatic context scoping:**
    - **Full view (`View all`):** lists all detected variables across visible files and lets you add custom variables.
@@ -195,7 +195,7 @@ Constants declared in the same file (such as `const MAX_WARNINGS = 3` or `BOT_NA
 | **Sun / Moon icon** | Top-right bar | Switches between Discord **Dark** and **Light** mode. |
 | **Left / Right / Top** | Simulator header | Switches between horizontal top dock and vertical side dock. |
 | **Draggable divider** | Simulator edge | Drag to resize height/width; double-click to reset to default size. |
-| **Fill with AI** | Simulator toolbar | Generates realistic values for visible variables via `vscode.lm`. |
+| **Fill with AI** | Simulator toolbar | Generates realistic values for visible variables via native AI. |
 | **Fill examples** | Simulator toolbar | Instantly fills empty variables offline with smart local samples. |
 | **Clear / .json** | Simulator toolbar | Clears current scope values or saves/loads `.discord-preview.json` presets. |
 | **`file:line` badge** | Card header | Opens the file and moves the cursor directly to the block's line. |
@@ -211,55 +211,71 @@ Constants declared in the same file (such as `const MAX_WARNINGS = 3` or `BOT_NA
 Click any language below to expand an example:
 
 <details>
-<summary><strong>1. TypeScript / JavaScript (<code>discord.js</code>) — Embed, Select Menu, Modal & Attachment</strong></summary>
+<summary><strong>1. TypeScript / JavaScript (<code>discord.js</code>) — Components V2 (Collapsible, OverflowMenu, ThumbnailSize, Premium) & Modal ColorPicker</strong></summary>
 
 ```ts
-const BOT_NAME = 'Discord UI Bot';
-const MAX_WARNINGS = 3;
-
-const ticketEmbed = new EmbedBuilder()
-  .setAuthor({ name: `${BOT_NAME} • Support Center`, iconURL: avatarUrl })
-  .setTitle(`🎫 Ticket #${ticketId} — ${topic}`)
-  .setColor(statusColor)
-  .setDescription(
-    `Hello ${user.mention}, your request has been registered!\n\n` +
-    `**Reason:** ${reason}\n` +
-    `**Warnings:** \`${warnings}/${MAX_WARNINGS}\``
+const dashboard = new ContainerBuilder()
+  .setAccentColor(0x5865F2)
+  .addSectionComponents((section) =>
+    section
+      .addTextDisplayComponents((td) =>
+        td.setContent(`## Subscription Panel\nWelcome back, ${user.mention}!`)
+      )
+      .setThumbnailAccessory((thumb) =>
+        thumb
+          .setURL('[https://cdn.discordapp.com/embed/avatars/0.png](https://cdn.discordapp.com/embed/avatars/0.png)')
+          .setSize(ThumbnailSize.Medium)
+      )
   )
-  .addFields(
-    { name: '👤 User', value: `${user.mention} (\`${user.id}\`)`, inline: true },
-    { name: '🛡️ Staff', value: staffName, inline: true },
-    { name: '📊 Status', value: ticketStatus, inline: true }
-  )
-  .setFooter({ text: `Updated at ${updatedAt}` })
-  .setTimestamp();
-
-const ticketModal = new ModalBuilder()
-  .setCustomId('ticket_modal')
-  .setTitle(`Open Ticket #${ticketId}`)
-  .addComponents(
-    new ActionRowBuilder().addComponents(
-      new TextInputBuilder()
-        .setCustomId('subject')
-        .setLabel('Subject')
-        .setStyle(TextInputStyle.Short)
-        .setPlaceholder('e.g., Billing question')
-        .setRequired(true)
-    ),
-    new ActionRowBuilder().addComponents(
-      new TextInputBuilder()
-        .setCustomId('details')
-        .setLabel('Describe the issue')
-        .setStyle(TextInputStyle.Paragraph)
-        .setRequired(true)
+  .addCollapsibleComponents((col) =>
+    col.addItems((item) =>
+      item
+        .setLabel('Billing Details')
+        .setDescription('Click to inspect your active plan')
+        .setExpanded(true)
+        .addTextDisplayComponents((td) =>
+          td.setContent('**Plan:** Pro\n**Status:** 🟢 Active')
+        )
     )
+  )
+  .addActionRowComponents((row) =>
+    row.addComponents(
+      new ButtonBuilder().setSKUId('123456789012345678'),
+      new OverflowMenuBuilder().addGroups((group) =>
+        group
+          .setLabel('Manage')
+          .addItems(
+            (item) =>
+              item
+                .setLabel('Documentation')
+                .setURL('[https://discord.com/developers](https://discord.com/developers)'),
+            (item) =>
+              item
+                .setLabel('Cancel Plan')
+                .setStyle(MenuActionItemStyle.Danger)
+                .setCustomId('cancel_plan')
+          )
+      )
+    )
+  );
+
+const themeModal = new ModalBuilder()
+  .setCustomId('theme_modal')
+  .setTitle(`Customize Role #${roleId}`)
+  .addLabelComponents((label) =>
+    label
+      .setLabel('Accent Color')
+      .setDescription('Pick your preferred role color')
+      .setColorPickerComponent((picker) =>
+        picker.setCustomId('role_color').setDefault(defaultColor).setRequired(true)
+      )
   );
 ```
 
 </details>
 
 <details>
-<summary><strong>2. Python (<code>discord.py</code> / <code>py-cord</code> / <code>nextcord</code>) — Embed, Components V2 & <code>ui.Modal</code></strong></summary>
+<summary><strong>2. Python (<code>discord.py</code> / <code>py-cord</code> / <code>nextcord</code>) — Embed, Components V2 & <code>ui.Modal</code> with <code>ColorPicker</code></strong></summary>
 
 ```python
 import discord
@@ -277,25 +293,27 @@ embed = discord.Embed(
 embed.add_field(name="Alerts", value=f"`{alerts}/{MAX_ALERTS}`", inline=True)
 embed.set_footer(text=f"Last updated: {updated_at}")
 
-container = discord.ui.Container(
-    discord.ui.TextDisplay("## Quick Actions\n-# Choose an option below"),
-    discord.ui.Separator(divider=True),
-    discord.ui.ActionRow(
-        discord.ui.Button(label="Open Ticket", style=discord.ButtonStyle.success, emoji="📩"),
-        discord.ui.Button(label="Docs", url="[https://discord.com](https://discord.com)"),
-    ),
-    accent_color=0x8B5CF6,
+accordion = discord.ui.Collapsible(
+    discord.ui.CollapsibleItem(
+        label="FAQ",
+        expanded=True,
+        components=[discord.ui.TextDisplay("Check our docs for common answers.")],
+    )
 )
 
 class TicketModal(discord.ui.Modal, title="New Support Ticket"):
     subject = discord.ui.TextInput(label="Subject", placeholder="Short summary")
     details = discord.ui.TextInput(label="Details", style=discord.TextStyle.paragraph)
+    color = discord.ui.Label(
+        label="Highlight Color",
+        component=discord.ui.ColorPicker(custom_id="ticket_color", default=0x5865F2),
+    )
 ```
 
 </details>
 
 <details>
-<summary><strong>3. Rust (<code>serenity</code> / <code>poise</code>) — <code>CreateEmbed</code> & <code>CreateModal</code></strong></summary>
+<summary><strong>3. Rust (<code>serenity</code> / <code>poise</code>) — <code>CreateEmbed</code>, <code>Premium</code> Button & <code>CreateModal</code></strong></summary>
 
 ```rust
 let embed = CreateEmbed::new()
@@ -305,6 +323,8 @@ let embed = CreateEmbed::new()
     .field("Latency", "14ms", true)
     .field("Uptime", "99.98%", true)
     .footer(CreateEmbedFooter::new("Real-time monitoring"));
+
+let premium = CreateButton::new_premium("123456789012345678");
 
 let modal = CreateModal::new("report_modal", "Report an Issue")
     .components(vec![
@@ -434,6 +454,8 @@ EmbedBuilder embed = new EmbedBuilder()
     .setColor(Color.decode("#ED4245"))
     .addField("User", userName, true)
     .setFooter("Issued by " + staffName);
+
+Button premium = Button.premium("123456789012345678");
 ```
 
 ```cpp
@@ -460,7 +482,7 @@ $payload = [
 </details>
 
 <details>
-<summary><strong>8. YAML & JSON/JSONC — Templates, Components V2, Select Menu & MediaGallery</strong></summary>
+<summary><strong>8. YAML & JSON/JSONC — Templates, Collapsible, OverflowMenu, Select Menu & MediaGallery</strong></summary>
 
 ```yaml
 # embeds.yaml
@@ -476,34 +498,51 @@ welcome:
         - name: "Support Channel"
           value: "<#123456789012345678>"
           inline: true
+
+quick_menu:
+  type: OverflowMenu
+  groups:
+    - label: "Actions"
+      components:
+        - type: MenuActionItem
+          label: "Delete"
+          style: Danger
+          custom_id: "delete_entry"
 ```
 
 ```jsonc
 {
-  // Main Container (type 17) with MediaGallery (type 12) and StringSelect (type 3)
+  // Container (type 17) with Collapsible (type 24) and OverflowMenu (type 25)
   "type": 17,
   "accent_color": 9133302,
   "components": [
     {
       "type": 10,
-      "content": "## Support Center\nHello {user.mention}, select a category below."
+      "content": "## Support Center\nHello {user.mention}, expand a topic or open the menu below."
     },
     {
-      "type": 12,
+      "type": 24,
       "items": [
-        { "media": { "url": "[https://cdn.discordapp.com/embed/avatars/0.png](https://cdn.discordapp.com/embed/avatars/0.png)" }, "description": "Banner" }
+        {
+          "label": "Operating Hours",
+          "expanded": true,
+          "components": [{ "type": 10, "content": "Monday to Friday, 09:00–18:00 UTC-3" }]
+        }
       ]
     },
-    { "type": 14, "divider": true, "spacing": 1 },
     {
       "type": 1,
       "components": [
         {
-          "type": 3,
-          "placeholder": "Select a category...",
-          "options": [
-            { "label": "Technical Support", "value": "tech", "description": "Infrastructure and deployment" },
-            { "label": "Billing", "value": "billing", "description": "Plans and invoices" }
+          "type": 25,
+          "groups": [
+            {
+              "label": "Ticket Actions",
+              "components": [
+                { "type": 26, "label": "Open Docs", "style": 3, "url": "[https://discord.com/developers](https://discord.com/developers)" },
+                { "type": 26, "label": "Close Ticket", "style": 2, "custom_id": "close_ticket" }
+              ]
+            }
           ]
         }
       ]
@@ -528,28 +567,32 @@ As you edit (or enter simulated variables), the extension alerts you at the top 
 | **Field count** | Maximum **25 fields** per embed |
 | **Field name / value** | Maximum **256** / **1,024 characters** |
 | **Combined embed text** | Maximum **6,000 characters** across all embeds in a message |
-| **Buttons per `ActionRow`** | Maximum **5 buttons** per row and **80 characters** per label |
-| **Select Menus** | Maximum **150 characters** for placeholder and **25 options** in `StringSelect` |
+| **Buttons & Overflow Menus per `ActionRow`** | Maximum **5 items** per row and **80 characters** per button label |
+| **Link & Premium Buttons** | Link URL max **512 characters** (no `custom_id`); Premium (`style: 6`) requires `sku_id` and forbids `custom_id`, `label`, `url`, and `emoji` |
+| **Select Menus** | Placeholder max **150 characters**, `min_values` **0–25**, `max_values` **1–25** (`min_values <= max_values`), and max **25 options** in `StringSelect` (`max_values <= options`) |
+| **Thumbnail (`type: 11`)** | `ThumbnailSize` must be between **0 and 4** |
 | **MediaGallery (V2)** | Maximum **10 media items** per gallery |
-| **Modals** | Maximum **45 characters** for title and **5 fields/rows** per modal |
+| **Collapsible (`type: 24`)** | **1 to 10 items**, each item label max **80 characters** |
+| **OverflowMenu (`type: 25`) & `MenuActionItem` (`type: 26`)** | Group label max **80 characters**, **1 to 8 items** per group; item label max **80**, description max **100**, Link URL max **512 characters** |
+| **Modals, `Label` (`type: 18`) & `ColorPicker` (`type: 28`)** | Modal title max **45 characters** and **5 fields/rows**; `Label` max **45** / description **100**; `ColorPicker` `custom_id` max **100 characters** |
 | **TextInput (`type: 4`)** | Maximum **45** chars for label, **100** for placeholder, and **4,000** for initial value |
 | **Components V2 conflict** | Warning when mixing `IS_COMPONENTS_V2` with legacy `embeds` in the same message |
 
 > [!WARNING]
-> Messages sent with **Components V2** (`IS_COMPONENTS_V2` — `Container`, `TextDisplay`, `Section`, `MediaGallery`, `Separator`, `File`) cannot include legacy `embeds` in the same payload. Mixing both triggers a `400 Bad Request` error from the Discord API.
+> Messages sent with **Components V2** (`IS_COMPONENTS_V2` — `Container`, `TextDisplay`, `Section`, `MediaGallery`, `Collapsible`, `OverflowMenu`, `Separator`, `File`) cannot include legacy `embeds` in the same payload. Mixing both triggers a `400 Bad Request` error from the Discord API.
 
 ---
 
 ## ❓ Frequently Asked Questions (FAQ)
 
 ### 🔒 Does the extension execute my code or upload my files?
-**No.** All parsing runs locally via static analysis without executing your bot or reading tokens/`.env` files. **Fill with AI** is strictly on-demand: it only runs when you click the button and sends only a structural summary of the visible blocks and variable names to the chat provider already configured in VS Code (`vscode.lm`).
+**No.** All parsing runs locally via static analysis without executing your bot or reading tokens/`.env` files. **Fill with AI** is strictly on-demand: it only runs when you click the button and sends only a structural summary of the visible blocks and variable names to the chat provider already configured in VS Code native AI.
 
 ### ✨ Do I need an API key to use "Fill with AI"?
-**No.** It uses VS Code's built-in `vscode.lm` API (such as your active GitHub Copilot subscription or another compatible provider). If no AI chat model is available, **Fill examples** continues working 100% offline.
+**No.** It uses VS Code's built-in API (such as your active GitHub Copilot subscription or another compatible provider). If no AI chat model is available, **Fill examples** continues working 100% offline.
 
 ### 🧪 How do I simulate dynamic variables or color variables?
-Click the **`{ }`** icon in the top bar or click directly on any `{variable}` pill inside the preview. For dynamic colors (e.g., `.setColor(statusColor)`), enter a hex value such as `#57f287` or `0x57f287` — or click **Fill with AI** to generate one automatically.
+Click the **`{ }`** icon in the top bar or click directly on any `{variable}` pill inside the preview. For dynamic colors (e.g., `.setColor(statusColor)` or `ColorPicker#setDefault(defaultColor)`), enter a hex value such as `#57f287` or `0x57f287` — or click **Fill with AI** to generate one automatically.
 
 ### 📋 Can I export the preview to test in a Webhook or Discohook?
 **Yes.** Click **Copy JSON** in any card header (or in the focus bar). The copied payload already includes your simulated variable values and automatically adds `"flags": 32768` for Components V2.
@@ -564,7 +607,7 @@ Check the following:
 Verify in VS Code Settings (`Ctrl+,`) that both **`Editor: Code Lens`** (`editor.codeLens`) and **`discordPreview.enableCodeLens`** are enabled.
 
 ### ⚠️ Why did a warning appear about `IS_COMPONENTS_V2` and legacy embeds?
-The Discord API does not allow legacy `embeds` in messages sent with the `IS_COMPONENTS_V2` flag (`Container`, `TextDisplay`, `Section`, `MediaGallery`, `Separator`, `File`). This warning helps prevent `400 Bad Request` errors at runtime.
+The Discord API does not allow legacy `embeds` in messages sent with the `IS_COMPONENTS_V2` flag (`Container`, `TextDisplay`, `Section`, `MediaGallery`, `Collapsible`, `OverflowMenu`, `Separator`, `File`). This warning helps prevent `400 Bad Request` errors at runtime.
 
 ### 🐛 Found a bug or want support for another library?
 Open an issue on the [**GitHub Issues page**](https://github.com/thekallum/discord-ui-preview/issues) with a sample snippet reproducing the issue or showing the library syntax you'd like supported.

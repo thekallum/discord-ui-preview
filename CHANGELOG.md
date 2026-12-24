@@ -7,8 +7,27 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-24
+
+### Adicionado
+- **Novos Components V2 e de Modal da Discord API:**
+  - **`Collapsible` (`type: 24`) e `CollapsibleItem`:** renderização interativa de blocos expansíveis/recolhíveis (com suporte a `label`, `description`, `expanded` e componentes internos).
+  - **`OverflowMenu` (`type: 25`) e `MenuActionItem` (`type: 26`):** botão de ações extras (`⋯`) para `ActionRow` e `Section`, com popover clicável, grupos rotulados e itens nos estilos `Default` (`1`), `Danger` (`2`) e `Link` (`3`).
+  - **`ColorPicker` (`type: 28`) e `Label` (`type: 18`):** seletor de cor interativo dentro de Modals com visualização do swatch, atualização do código hexadecimal em tempo real e suporte a `default` e `required`.
+  - **Tamanhos em `Thumbnail` (`type: 11`):** suporte a `ThumbnailSize` (`LargeResponsive = 0`, `Large = 1`, `MediumResponsive = 2`, `Medium = 3`, `Small = 4`) via `ThumbnailBuilder#setSize()` e payloads JSON/YAML/Python, além de revelação de `spoiler` ao clicar.
+  - **Botões `Premium` (`ButtonStyle.Premium = 6`):** reconhecimento de `sku_id` (`setSKUId` / `Button.premium` / `CreateButton::new_premium` / `discord.ui.Button(sku_id=...)`) com renderização dedicada na Webview.
+- **Suporte a callback builders em TypeScript/JavaScript:** avaliação estática de funções de callback em builders do `@discordjs/builders` (como `.addCollapsibleComponents((col) => ...)`, `.setThumbnailAccessory((thumb) => ...)` e `.addLabelComponents((label) => ...)`).
+- **Novas validações oficiais da API do Discord:**
+  - Botões `Link`: limite de **512 caracteres** na `url` e bloqueio de `custom_id`.
+  - Botões `Premium`: obrigatoriedade de `sku_id` e bloqueio de `custom_id`, `label`, `url` e `emoji`.
+  - Select Menus: validação de `min_values` (0–25), `max_values` (1–25), consistência `min_values <= max_values` e `max_values` menor ou igual à quantidade de opções em `StringSelect`.
+  - Limites de `ThumbnailSize` (0–4), `Label` (45/100 caracteres), `Collapsible` (1–10 itens e título até 80 caracteres), `OverflowMenu` (grupos até 80 caracteres e 1–8 `MenuActionItem`s), `MenuActionItem` (80/100/512 caracteres) e `ColorPicker` (`custom_id` até 100 caracteres).
+- **Simulador de Variáveis expandido:** extração e substituição de placeholders dentro de `Collapsible`, `OverflowMenu`, `MenuActionItem`, `Label`, `ColorPicker` (`default`) e `Button` (`sku_id`).
+
 ### Alterado
+- **Exportação "Copiar JSON":** inclusão automática da flag `32768` (`IS_COMPONENTS_V2`) também para os novos tipos `24`, `25` e `26`.
 - **Badges do README:** personalização visual das badges e dos botões de seleção de idioma (`EN` e `PT-BR`).
+- **Testes automatizados (`test/parsers.test.js`):** novos cenários cobrindo `Collapsible`, `OverflowMenu`, `ColorPicker`, `ThumbnailSize`, botões `Premium`, callback builders e todas as novas validações da API.
 
 ## [1.1.1] - 2026-12-14
 
@@ -64,11 +83,11 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/lang/pt-BR/).
 ## [0.9.0] - 2026-12-07
 
 ### Adicionado
-- **Preenchimento de variáveis com IA:** novo botão **Preencher com IA** no Simulador de Variáveis utilizando a API nativa de modelos de chat do VS Code (como GitHub Copilot), sem dependências externas e sem necessidade de configurar chaves de API. Gera valores fictícios realistas no mesmo idioma e contexto dos blocos visíveis, respeitando o escopo atual (arquivo inteiro ou apenas o embed focado).
+- **Preenchimento de variáveis com IA (`vscode.lm`):** novo botão **Preencher com IA** no Simulador de Variáveis utilizando a API nativa de modelos de chat do VS Code (como GitHub Copilot), sem dependências externas e sem necessidade de configurar chaves de API. Gera valores fictícios realistas no mesmo idioma e contexto dos blocos visíveis, respeitando o escopo atual (arquivo inteiro ou apenas o embed focado).
 - **Feedback visual e cancelamento na geração por IA:** animação de carregamento no botão do simulador, notificação de progresso cancelável no VS Code e exibição do modelo utilizado na barra de status.
 
 ### Alterado
-- **Ações do Simulador de Variáveis:** diferenciação visual entre **Preencher com IA** e **Preencher exemplos** (ícone de raio, preenchimento local instantâneo e 100% offline).
+- **Ações do Simulador de Variáveis:** diferenciação visual entre **Preencher com IA** (ícone de brilhos, sob demanda via `vscode.lm`) e **Preencher exemplos** (ícone de raio, preenchimento local instantâneo e 100% offline).
 
 ## [0.8.0] - 2026-12-06
 
@@ -138,7 +157,8 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/lang/pt-BR/).
 - **Controles rápidos na barra superior:** alternância entre modo claro/escuro (ícone Sol/Lua) e simulação de destaque de menção (`@`).
 - **Validação em tempo real da API do Discord:** alertas automáticos para limites de caracteres em embeds (título, descrição, fields e soma total de 6000), limite de 10 embeds por mensagem, limite de 5 botões por `ActionRow` e conflito entre `IS_COMPONENTS_V2` e embeds legados.
 
-[Unreleased]: https://github.com/thekallum/discord-ui-preview/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/thekallum/discord-ui-preview/compare/v1.2.0...main
+[1.2.0]: https://github.com/thekallum/discord-ui-preview/compare/v1.1.1...v1.2.0
 [1.1.1]: https://github.com/thekallum/discord-ui-preview/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/thekallum/discord-ui-preview/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/thekallum/discord-ui-preview/compare/v0.9.0...v1.0.0
